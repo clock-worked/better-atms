@@ -1,0 +1,515 @@
+// Better ATMs: the game's own ATM interaction, with our screen in it.
+//
+// When the player uses an ATM the game walks the character up and animates it,
+// and tells its scripts so with an event. The stock ATM script opens its screen
+// on that event. While scripts/atm_mod.luau runs, on_list takes it off the list
+// a script gets of its events when it is about an ATM (so no stock screen, camera
+// or money), and "atm-mod:use" tells our script. on_event blanks any that a
+// script reads all the same. "atm-mod:stock": the stock screen opened anyway.
+// Our script sends "atm-mod:done" when the player has left the ATM.
+//
+// If that hook does not fit, stage 3 is used: the stock prompt is kept away and
+// the script offers its own. An ATM marked "in use" (ENTITY::_SET_ENTITY_INTERACTION_ENABLED) shows no
+// prompt and cannot be opened. ATMs of known models are found as the game's own
+// scripts check them. Another kind is learned the first time it is used: the
+// game marks an object in use, then takes player control with the reason
+// joaat("atmcontrol").
+//
+// Events: the script sends "atm-mod:hold" about once a second; without it the
+// stock ATMs come back after 3 s. "atm-mod:atms" carries [{id, x, y, z, stock}]
+// (stock: the stock prompt is there to use), "atm-mod:use" {id}.
+#include <vise.hpp>
+#include <vise_natives.hpp>
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace {
+namespace EN = vise::natives::ENTITY;
+using Entity = vise::NativeHandle;
+
+struct GameCall { // what every native handler receives
+    uint64_t* args;
+    uint64_t* result;
+    int32_t arg_count;
+    int32_t reserved;
+};
+using NativeHandler = void(GameCall*);
+
+// Handlers in game 1.0.2.1.
+constexpr uint64_t in_use_rva = 0x03C13DF0;  // ENTITY::_SET_ENTITY_INTERACTION_ENABLED (h, i32, b, b)
+constexpr uint64_t control_rva = 0x04507D60; // PLAYER::SET_PLAYER_CONTROL (player, flags, reason)
+constexpr uint64_t model_rva = 0x03C0A460;   // ENTITY::GET_ENTITY_MODEL (h) -> u64
+constexpr uint64_t event_rva = 0x029CC370;   // SCRIPT::GET_EVENT_DATA (group, index, out, bytes)
+constexpr uint64_t list_rva = 0x029CC290;    // SCRIPT::_DEQUEUE_EVENTS_IN_GROUP (group, ?, types, count)
+constexpr uint32_t interaction_event = 0x7D6FD320; // the group cell's upper half
+constexpr size_t event_size = 0x60;
+constexpr uint32_t atm_control = 0x95310819; // joaat("atmcontrol")
+constexpr size_t max_atms = 16;
+
+struct Event {
+    enum Kind { used, released, model_seen } kind;
+    Entity entity;
+    uint64_t value; // model_seen: the model
+};
+
+struct Atm {
+    Entity entity;
+    bool held; // marked by us
+    bool busy; // the player is using the stock screen: leave it alone
+};
+
+struct Use {
+    Entity entity;
+    std::array<uint32_t, event_size / 4> data;
+    bool listed; // taken off the list, else blanked
+};
+
+thread_local bool own_call = false; // our own marks pass through the hook too
+
+// Static: a game thread may still be in a detour after shutdown.
+struct Mod {
+    vise::Host host{nullptr};
+    NativeHandler *in_use{}, *control{}, *model{}, *event{}, *list{};
+    vise_handle_t hooks[5]{}, tick{}, hold{}, done{};
+    std::atomic<bool> running{false}, holding{false};
+    bool takeover = false; // set once, before running
+
+    std::mutex lock; // guards these six
+    std::vector<Entity> marked; // objects in use, newest last
+    std::vector<uint64_t> models{0x12A9C71EF5A236F6, 0xB04DC47D9F146A23, 0xBE6C72B30FB3C7AD,
+                                 0xFE7B62C0C593BF6A};
+    std::vector<Event> events;
+    std::vector<Entity> known; // ATMs seen, newest last
+    std::vector<Use> uses;     // hidden events
+    std::vector<Entity> taken; // ATMs whose events we hide
+
+    // Script tick only.
+    std::vector<Atm> atms;
+    double hold_left = 0;
+    double since_apply = 0;
+    int logged = 0;
+    bool finished = false;
+} mod;
+
+bool usable(const GameCall* call, int32_t count)
+{
+    return mod.running && call && call->args && call->arg_count >= count;
+}
+
+void add_event(const Event& e) // lock held
+{
+    const bool known = std::ranges::any_of(mod.events, [&](const Event& x) {
+        return x.kind == e.kind && x.entity == e.entity;
+    });
+    if (!known && mod.events.size() < 64)
+        mod.events.push_back(e);
+}
+
+void know(Entity entity) // lock held
+{
+    if (std::ranges::find(mod.known, entity) != mod.known.end())
+        return;
+    if (mod.known.size() >= 64)
+        mod.known.erase(mod.known.begin());
+    mod.known.push_back(entity);
+}
+
+// Detours run on any script thread and must not call natives or log.
+void on_in_use(GameCall* call)
+{
+    if (!own_call && usable(call, 5)) {
+        try {
+            const Entity entity{call->args[0], call->args[1]};
+            std::lock_guard guard(mod.lock);
+            std::erase(mod.marked, entity);
+            if (static_cast<uint32_t>(call->args[3])) {
+                if (mod.marked.size() >= 16)
+                    mod.marked.erase(mod.marked.begin());
+                mod.marked.push_back(entity);
+            } else {
+                add_event({Event::released, entity, 0});
+            }
+        } catch (...) {
+        }
+    }
+    mod.in_use(call);
+}
+
+void on_control(GameCall* call)
+{
+    if (usable(call, 3) && static_cast<uint32_t>(call->args[2]) == atm_control) {
+        try {
+            std::lock_guard guard(mod.lock);
+            if (!mod.marked.empty())
+                add_event({Event::used, mod.marked.back(), 0});
+            else if (!mod.taken.empty())
+                add_event({Event::used, mod.taken.back(), 0});
+        } catch (...) {
+        }
+    }
+    mod.control(call);
+}
+
+void on_model(GameCall* call)
+{
+    const bool ok = usable(call, 2) && call->result;
+    const Entity entity = ok ? Entity{call->args[0], call->args[1]} : Entity{};
+    mod.model(call);
+    if (!ok)
+        return;
+    try {
+        const uint64_t model = call->result[0];
+        std::lock_guard guard(mod.lock);
+        if (std::ranges::find(mod.models, model) != mod.models.end())
+        {
+            know(entity);
+            add_event({Event::model_seen, entity, model});
+        }
+    } catch (...) {
+    }
+}
+
+// Whether to hide this "player uses this" event: it is about an ATM, and not one
+// the stock script was already working with when we came.
+bool hide(const uint32_t* data, bool listed)
+{
+    Use use{};
+    std::memcpy(use.data.data(), data, event_size);
+    use.listed = listed;
+    std::lock_guard guard(mod.lock);
+    for (const auto& atm : mod.known) {
+        const std::array<uint32_t, 2> id{static_cast<uint32_t>(atm.hi), static_cast<uint32_t>(atm.hi >> 32)};
+        if (std::ranges::search(use.data, id).empty())
+            continue;
+        if (std::ranges::find(mod.taken, atm) == mod.taken.end()) {
+            if (std::ranges::find(mod.marked, atm) != mod.marked.end())
+                return false;
+            mod.taken.push_back(atm);
+        }
+        use.entity = atm;
+        if (mod.uses.size() < 16)
+            mod.uses.push_back(use);
+        return true;
+    }
+    return false;
+}
+
+// A script asks which events it has: types[i] is the type of event i.
+void on_list(GameCall* call)
+{
+    mod.list(call);
+    if (!mod.holding || !usable(call, 4) || !call->args[2])
+        return;
+    try {
+        auto* const types = reinterpret_cast<uint32_t*>(call->args[2]);
+        const auto count = std::min(static_cast<uint32_t>(call->args[3]), 16u);
+        for (uint32_t i = 0; i < count; ++i) {
+            if (types[i] != interaction_event)
+                continue;
+            // Read it the way the script would.
+            alignas(16) uint32_t data[event_size / 4 + 4]{};
+            uint64_t args[4]{(static_cast<uint64_t>(interaction_event) << 32) | static_cast<uint32_t>(call->args[0]),
+                             (static_cast<uint64_t>(interaction_event) << 32) | i,
+                             reinterpret_cast<uint64_t>(data), event_size};
+            uint64_t result[4]{};
+            GameCall read{args, result, 4, 0};
+            mod.event(&read);
+            if (hide(data, true))
+                types[i] = 0;
+        }
+    } catch (...) {
+    }
+}
+
+void on_event(GameCall* call)
+{
+    mod.event(call);
+    if (!mod.holding || !usable(call, 4) || call->args[0] >> 32 != interaction_event ||
+        static_cast<uint32_t>(call->args[3]) != event_size || !call->args[2])
+        return;
+    try {
+        auto* const out = reinterpret_cast<uint32_t*>(call->args[2]);
+        if (hide(out, false))
+            std::memset(out, 0, event_size);
+    } catch (...) {
+    }
+}
+
+void log(const std::string& text, vise_log_level_t level = VISE_LOG_INFO)
+{
+    mod.host.log(level, "atm-mod: " + text);
+}
+
+std::string hex(uint64_t value)
+{
+    char text[24];
+    std::snprintf(text, sizeof(text), "0x%016llX", static_cast<unsigned long long>(value));
+    return text;
+}
+
+bool exists(Entity entity)
+{
+    vise::NativeCall call;
+    call.push_handle(entity);
+    return mod.host.invoke_native(EN::DOES_ENTITY_EXIST, call) == VISE_OK && call.return_bool();
+}
+
+void set(Atm& atm, bool on)
+{
+    vise::NativeCall call;
+    call.push_handle(atm.entity);
+    call.push_i32(0);
+    call.push_bool(on);
+    call.push_bool(false);
+    own_call = true;
+    const auto status = mod.host.invoke_native(EN::_SET_ENTITY_INTERACTION_ENABLED, call);
+    own_call = false;
+    if (status != VISE_OK)
+        log("could not mark " + hex(atm.entity.hi) + ", status " + std::to_string(status), VISE_LOG_WARN);
+    else if (atm.held != on)
+        log((on ? "stock prompt hidden: " : "stock prompt back: ") + hex(atm.entity.hi));
+    atm.held = on && status == VISE_OK;
+}
+
+void learn(const Event& e)
+{
+    auto known = std::ranges::find(mod.atms, e.entity, &Atm::entity);
+    if (e.kind == Event::released) {
+        if (known != mod.atms.end())
+            known->busy = false;
+        return;
+    }
+    if (e.kind == Event::used) {
+        vise::NativeCall call;
+        call.push_handle(e.entity);
+        if (mod.host.invoke_native(EN::GET_ENTITY_MODEL, call) == VISE_OK && call.return_u64()) {
+            const auto model = call.return_u64();
+            log("stock ATM used: object " + hex(e.entity.hi) + ", model " + hex(model));
+            std::lock_guard guard(mod.lock);
+            if (std::ranges::find(mod.models, model) == mod.models.end() && mod.models.size() < 64)
+                mod.models.push_back(model);
+            know(e.entity);
+        } else {
+            log("stock ATM used, but its model could not be read", VISE_LOG_WARN);
+        }
+        if (known != mod.atms.end())
+            known->busy = true;
+        bool ours = false;
+        {
+            std::lock_guard guard(mod.lock);
+            ours = std::ranges::find(mod.taken, e.entity) != mod.taken.end();
+        }
+        if (ours) {
+            log("the stock screen opened all the same", VISE_LOG_WARN);
+            mod.host.emit_event("atm-mod:stock", "{}");
+        }
+    }
+    if (known != mod.atms.end())
+        return;
+    if (e.kind == Event::model_seen)
+        log("ATM seen: object " + hex(e.entity.hi) + ", model " + hex(e.value));
+    if (mod.atms.size() >= max_atms) {
+        if (mod.atms.front().held && exists(mod.atms.front().entity))
+            set(mod.atms.front(), false);
+        mod.atms.erase(mod.atms.begin());
+    }
+    mod.atms.push_back({e.entity, false, e.kind == Event::used});
+}
+
+void send_atms()
+{
+    std::string json = "[";
+    for (const auto& atm : mod.atms) {
+        if (!atm.held && !mod.takeover)
+            continue;
+        vise::NativeCall call;
+        call.push_handle(atm.entity);
+        call.push_bool(true);
+        if (mod.host.invoke_native(EN::GET_ENTITY_COORDS, call) != VISE_OK)
+            continue;
+        const auto at = call.return_vec3();
+        char item[160];
+        std::snprintf(item, sizeof(item), "%s{\"id\":\"%s\",\"x\":%.3f,\"y\":%.3f,\"z\":%.3f,\"stock\":%s}",
+                      json.size() > 1 ? "," : "", hex(atm.entity.hi).c_str(), at.x, at.y, at.z,
+                      mod.takeover ? "true" : "false");
+        json += item;
+    }
+    mod.host.emit_event("atm-mod:atms", json + "]");
+}
+
+void send_use(const Use& use)
+{
+    if (mod.logged < 40) { // what the event holds, to learn from
+        ++mod.logged;
+        std::string text = "stock screen held back at " + hex(use.entity.hi) + (use.listed ? ":" : " (blanked):");
+        for (size_t i = 0; i < use.data.size(); ++i)
+            if (use.data[i]) {
+                char item[24];
+                std::snprintf(item, sizeof(item), " %zX:%08X", i * 4, use.data[i]);
+                text += item;
+            }
+        log(text);
+    }
+    mod.host.emit_event("atm-mod:use", "{\"id\":\"" + hex(use.entity.hi) + "\"}");
+}
+
+void VISE_CALL on_done(void*, vise_str_view_t, vise_str_view_t)
+{
+    mod.finished = true;
+}
+
+void VISE_CALL on_hold(void*, vise_str_view_t, vise_str_view_t)
+{
+    mod.hold_left = 3;
+}
+
+void VISE_CALL on_tick(void*, double dt) try
+{
+    std::vector<Event> events;
+    std::vector<Use> uses;
+    {
+        std::lock_guard guard(mod.lock);
+        events.swap(mod.events);
+        uses.swap(mod.uses);
+    }
+    for (const auto& e : events)
+        learn(e);
+    for (const auto& use : uses)
+        send_use(use);
+
+    mod.hold_left -= dt;
+    const bool hold = mod.hold_left > 0;
+    if (hold != mod.holding) {
+        mod.holding = hold;
+        log(hold ? "script connected" : "script gone; stock ATMs back");
+        if (!hold) {
+            std::lock_guard guard(mod.lock);
+            mod.taken.clear();
+        }
+        if (!hold)
+            for (auto& atm : mod.atms)
+                if (atm.held && exists(atm.entity))
+                    set(atm, false);
+    }
+    if (mod.finished) {
+        // The stock script never saw the player leave: undo its mark, if any.
+        mod.finished = false;
+        std::vector<Entity> stuck;
+        {
+            std::lock_guard guard(mod.lock);
+            for (const auto& entity : mod.taken)
+                if (std::erase(mod.marked, entity))
+                    stuck.push_back(entity);
+        }
+        for (const auto& entity : stuck)
+            if (exists(entity)) {
+                Atm atm{entity, true, false};
+                set(atm, false);
+            }
+    }
+    mod.since_apply += dt;
+    if (mod.since_apply < 0.5)
+        return;
+    mod.since_apply = 0;
+    std::erase_if(mod.atms, [](const Atm& atm) { return !exists(atm.entity); });
+    if (!hold)
+        return;
+    for (auto& atm : mod.atms)
+        if (!atm.busy && !mod.takeover)
+            set(atm, true); // again each time: the game may clear it
+    send_atms();
+} catch (...) {
+    own_call = false;
+}
+
+// Hooks a native handler if it still looks like one: they all check their
+// argument count early, with cmp dword ptr [rcx+10h], imm8.
+vise_status_t hook(const vise::Host& api, const vise_target_image_info_v1& image, uint64_t rva,
+                   NativeHandler* detour, NativeHandler** original, vise_handle_t* handle)
+{
+    std::array<uint8_t, 32> start{};
+    if (rva + start.size() > image.image_size)
+        return VISE_ERR_NOT_FOUND;
+    std::memcpy(start.data(), reinterpret_cast<const void*>(image.base_address + rva), start.size());
+    constexpr uint8_t check[] = {0x83, 0x79, 0x10};
+    if (std::ranges::search(start, check).empty())
+        return VISE_ERR_NOT_FOUND;
+    return api.register_hook(rva, detour, original, handle, start);
+}
+} // namespace
+
+VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
+{
+    const vise::Host api(host);
+    // Hooks arrived in ABI 1.6; nothing newer is used.
+    if (!host || host->size < offsetof(vise_host_api_v1, unregister_hook) + sizeof(host->unregister_hook) ||
+        host->abi_major != 1 || host->abi_minor < 6)
+        return VISE_ERR_ABI_MISMATCH;
+    if (mod.host)
+        return VISE_ERR_ALREADY_REGISTERED;
+    if (!api.has_hooks())
+        return VISE_ERR_NOT_SUPPORTED;
+    if (const auto status = vise::fill_info(info, "atm-mod", "1.0.0", "Chadwick2332"); status != VISE_OK)
+        return status;
+    info->abi_minor = 6;
+    vise_target_image_info_v1 image{};
+    image.size = sizeof(image);
+    if (api.target_image(&image) != VISE_OK ||
+        std::string_view(image.build.data, image.build.len).find("1.0.2.1") == std::string_view::npos) {
+        api.log(VISE_LOG_ERROR, "atm-mod: not game build 1.0.2.1; doing nothing");
+        return VISE_ERR_NOT_SUPPORTED;
+    }
+    mod.host = api;
+    auto status = api.register_tick(on_tick, nullptr, &mod.tick);
+    if (status == VISE_OK)
+        status = api.subscribe_event("atm-mod:hold", on_hold, nullptr, &mod.hold);
+    if (status == VISE_OK)
+        status = api.subscribe_event("atm-mod:done", on_done, nullptr, &mod.done);
+    if (status == VISE_OK)
+        status = hook(api, image, in_use_rva, on_in_use, &mod.in_use, &mod.hooks[0]);
+    if (status == VISE_OK)
+        status = hook(api, image, control_rva, on_control, &mod.control, &mod.hooks[1]);
+    if (status != VISE_OK) {
+        log("could not start, status " + std::to_string(status), VISE_LOG_ERROR);
+        if (mod.hooks[0].id)
+            api.unregister_hook(mod.hooks[0]);
+        if (mod.hold.id)
+            api.unsubscribe_event(mod.hold);
+        if (mod.done.id)
+            api.unsubscribe_event(mod.done);
+        if (mod.tick.id)
+            api.unregister_tick(mod.tick);
+        mod.host = vise::Host(nullptr);
+        return status;
+    }
+    // Only needed to spot ATMs before they are used, so failing here is fine.
+    if (const auto seen = hook(api, image, model_rva, on_model, &mod.model, &mod.hooks[2]); seen != VISE_OK)
+        log("cannot spot ATMs in advance, status " + std::to_string(seen) + "; use one first", VISE_LOG_WARN);
+    const auto event = hook(api, image, event_rva, on_event, &mod.event, &mod.hooks[3]);
+    const auto list = event == VISE_OK ? hook(api, image, list_rva, on_list, &mod.list, &mod.hooks[4]) : event;
+    mod.takeover = event == VISE_OK && list == VISE_OK;
+    if (event == VISE_OK && !mod.takeover)
+        api.unregister_hook(mod.hooks[3]);
+    if (!mod.takeover)
+        log("cannot use the game's own ATM interaction, status " + std::to_string(event == VISE_OK ? list : event) + "; offering ours", VISE_LOG_WARN);
+    mod.running = true;
+    log("ready");
+    return VISE_OK;
+} catch (...) {
+    return VISE_ERR_INTERNAL;
+}
+
+VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*)
+{
+    mod.running = false; // VISE has already removed the hooks
+}

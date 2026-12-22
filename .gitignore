@@ -1,0 +1,8 @@
+# Local only: old versions, builds, image sources
+/retired/
+/atm-keys/
+/dist/
+/out/
+*.psd
+/*.png
+*.obj

@@ -1,0 +1,9 @@
+1.0.0 (22 December 2026)
+First public release.
+- Deposit and withdraw by digit: 1, 10, 100, 1K, 10K, 100K
+- Remaining balance or cash shown before you confirm
+- Deposits start at the maximum
+- Transactions page with the game's own list
+- The game's own prompt, animation and sounds
+- Controller and keyboard support
+- Page Down switches to the original ATM and back
