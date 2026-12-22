@@ -1,43 +1,31 @@
-Better ATMs replaces the slow GTA VI ATM screen with one where you pick the exact amount in a few presses. Same machine, same look, same animation, much less scrolling.
+The ATMs that we use in GTA VI **Bucking suck**. **Better ATMs** replaces the slow GTA VI ATM screen with one where you pick the exact amount in a few presses. Same machine, same look, same animation, much less hassle.
 
-What it does
+## What it does
 
-Exact amounts, fast
-Choose a digit (1, 10, 100, 1K, 10K or 100K) and count the amount up or down by it.
+### Exact amounts, fast
+Choose a digit (**1, 10, 100, 1K, 10K or 100K**) and count the amount up or down by it. Controllable using **LB** and **RB**.
 
-See what you have left
+### See what you have left
 Your remaining bank balance or cash updates while you change the amount, before you confirm.
 
-Deposit everything
-Deposits start at the most you can deposit. Confirm and you are done.
-
-Your real transactions
+### Your real transactions
 The Transactions page shows the game's own list, with its names and pictures.
 
-Feels like the original
+### Feels like the original
 The screen is drawn on the ATM itself. The prompt, walk-up, animation and sounds are the game's own.
 
-Switch any time
-Press Page Down to go back to the original ATM, and again to return to Better ATMs.
+### Switch any time
+Press **Page Down** to go back to the original ATM, and again to return to Better ATMs.
 
-Controls
+## Controls
 
-Controller: D-pad to move and change the amount, LB / RB to change the digit, A to select, B to go back.
-Keyboard: arrow keys, Q / E, Enter, Backspace.
-Page Down: Better ATMs on or off.
+- **Controller:** D-pad to move and change the amount, LB / RB to change the digit, A to select, B to go back.
+- **Keyboard:** arrow keys, Q / E, Enter, Backspace.
+- **Page Down:** Better ATMs on or off.
 
-Requirements
+## Requirements
 
-GTA VI build 1.0.2.1 on PC. On another build the plugin does nothing.
-VISE 0.9.7 or newer: https://github.com/letilav0/VISE/releases/latest
-ViceHook is NOT required.
+- **GTA VI build 1.0.2.1** on PC. On another build the plugin does nothing.
+- **[VISE 0.9.7 or newer](https://github.com/letilav0/VISE/releases/latest)**
 
-Tested on Windows with VODKA and VISE 0.9.7. Other runners supported by VISE may work but are untested. The game, runner and VISE are not included.
-
-Known issues
-
-After about 8 seconds at the ATM, your character plays the leaving animation early, behind the screen. The screen stays open and works.
-A kind of ATM the mod does not know yet shows the original screen the first time you use it.
-Buttons and messages are in English only.
-
-Back up your save before installing. This mod moves in-game money between your wallet and bank.
+> **Back up your save before installing.** This mod moves in-game money between your wallet and bank.

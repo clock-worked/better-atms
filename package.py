@@ -1,27 +1,52 @@
-"""Makes the release zip: python package.py <output folder of build.cmd>"""
+"""Makes the release zip, one VISE package folder: python package.py <output folder of build.cmd>"""
+import json
 import re
 import sys
 import zipfile
 from pathlib import Path
 
+ID = "atm_mod"  # as the loose script of 1.0.0: VISE then leaves that one out and keeps its saved data
+
 root = Path(__file__).resolve().parent
-plugin = Path(sys.argv[1]) / "plugins" / "atm-mod.asi"
+plugin = (Path(sys.argv[1]) / "plugins" / "atm-mod.asi").read_bytes()
 version = re.search(r'"atm-mod", "([\d.]+)"', (root / "src/atm_mod.cpp").read_text()).group(1)
-if version.encode() not in plugin.read_bytes():
-    sys.exit(f"{plugin} is not version {version}: build it again")
+if version.encode() not in plugin:
+    sys.exit(f"the plugin is not version {version}: build it again")
 if f"## {version} " not in (root / "CHANGELOG.md").read_text():
     sys.exit(f"CHANGELOG.md has no {version}")
 
-files = {"plugins/atm-mod.asi": plugin}
-for path in sorted((root / "scripts").rglob("*.luau")):
-    files[path.relative_to(root).as_posix()] = path
-# In a folder of their own: runners have a README and LICENSE too.
+modules = sorted((root / "scripts/lib").glob("*.luau"))
+names = {path.stem for path in modules}
+
+
+def script(path: Path) -> bytes:
+    """The script with the mod's own modules asked for from the package ("@/name")."""
+    def own(match: re.Match) -> str:
+        return f'require("@/{match[1]}")' if match[1] in names else match[0]
+    return re.sub(r'require\("([^"]+)"\)', own, path.read_text(encoding="utf-8")).encode()
+
+
+manifest = {
+    "schema": "vise.mod.v1",
+    "id": ID,
+    "name": "Better ATMs",
+    "version": version,
+    "entry": "scripts/main.luau",
+    "plugins": ["plugins/atm-mod.asi"],
+}
+files = {
+    "vise.mod.json": (json.dumps(manifest, indent=2) + "\n").encode(),
+    "plugins/atm-mod.asi": plugin,
+    "scripts/main.luau": script(root / "scripts/atm_mod.luau"),
+}
+for path in modules:
+    files[f"scripts/lib/{path.name}"] = script(path)
 for name in ("README.md", "CHANGELOG.md", "LICENSE"):
-    files[f"Better ATMs/{name}"] = root / name
+    files[name] = (root / name).read_bytes()
 
 (root / "dist").mkdir(exist_ok=True)
 target = root / "dist" / f"Better-ATMs-{version}.zip"
 with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as out:
-    for name, path in files.items():
-        out.write(path, name)
+    for name, data in files.items():
+        out.writestr(f"packages/{ID}/{name}", data)
 print(target)

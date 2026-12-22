@@ -31,16 +31,21 @@ work but have not been tested. The game, the runner and VISE are not included.
 
 1. Install VISE 0.9.7 or newer and start the game once to check that it works.
 2. Close the game and back up your save.
-3. Extract the zip into your runner's folder, the one with `vise_core.dll`
-   (for VODKA, the one with `vodka.exe`). Merge the `plugins` and `scripts` folders when asked.
+3. Extract the zip into the folder with `vodka.exe` (other runners: the one with
+   `vise_core.dll`). You should now have `packages/atm_mod/vise.mod.json` there.
 4. Start the game and use any ATM.
+
+Do not put it in the `mods` folder: that one is not for VISE mods.
 
 It worked if `vise.log` has the lines `atm-mod: ready` and `ATM: custom ATM script loaded`.
 
-**Update:** close the game and extract the new version over the old one.
-
-**Uninstall:** close the game and delete `plugins/atm-mod.asi`, `scripts/atm_mod.luau`,
+**Update:** close the game, delete `packages/atm_mod` and extract the new version. If you
+had 1.0.0, you can also delete its files: `plugins/atm-mod.asi`, `scripts/atm_mod.luau`,
 all `scripts/lib/atm_*.luau` files and the `Better ATMs` folder.
+
+**Turn off:** move the `atm_mod` folder to `packages/.disabled`.
+
+**Uninstall:** close the game and delete `packages/atm_mod`.
 
 ## Controls
 
@@ -68,7 +73,8 @@ build.cmd <VISE source folder> out
 python package.py out
 ```
 
-`build.cmd` also runs the plugin's tests; `package.py` puts the zip in `dist`. The `.luau`
+`build.cmd` also runs the plugin's tests; `package.py` makes the package folder and puts
+the zip in `dist`. While working on it, the scripts can also lie loose in `scripts`. The `.luau`
 files in `tests` run in the game: put one in `scripts` and read the result in `vise.log`.
 
 ## License

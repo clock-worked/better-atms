@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 - 2026-12-22
+
+- The camera is where the original ATM has it from the first visit. In 1.0.0 it
+  was a little off until the original ATM had been used once.
+- The mod is now one folder, `packages/atm_mod`. If the files of 1.0.0 are still
+  there, VISE uses the new folder and leaves them out.
+
 ## 1.0.0 - 2026-12-22
 
 First public release.

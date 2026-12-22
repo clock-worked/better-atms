@@ -1,3 +1,8 @@
+1.0.1 (22 December 2026)
+- The camera is in the right place from your first visit
+- Easier install: the whole mod is now one folder, packages/atm_mod
+- Updating from 1.0.0: you can delete the old files, see Installation
+
 1.0.0 (22 December 2026)
 First public release.
 - Deposit and withdraw by digit: 1, 10, 100, 1K, 10K, 100K

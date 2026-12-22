@@ -1,6 +1,6 @@
 --!strict
 -- Where the camera goes at an ATM: copied from the stock ATM once it has been
--- seen at that model, else worked out from screenshots of it.
+-- seen at that model, else as built in below.
 -- Reads only. Call inside vise.on_tick.
 
 local View = {}
@@ -13,12 +13,11 @@ local ZYX = 2
 export type Spot = { back: number, up: number, side: number, pitch: number, turn: number, fov: number }
 export type Place = { x: number, y: number, z: number, fx: number, fy: number, heading: number, model: string }
 
-local function facing(distance: number, tilt: number): Spot
-    return { back = distance * math.cos(tilt), up = distance * math.sin(tilt), side = 0, pitch = -tilt, turn = 0, fov = 55 }
-end
--- How far each model's screen leans back
-local DEFAULT = facing(0.348, math.rad(11.9))
-local KNOWN: { [string]: Spot } = { ["0xFE7B62C0C593BF6A"] = facing(0.348, math.rad(23)) } -- BlueCourt wall ATM -- vise-validate: model-hash
+-- As the stock ATM's own camera was at two models; the first does for the others.
+local DEFAULT: Spot = { back = 0.3683, up = 0.1561, side = 0, pitch = -0.4010, turn = 0, fov = 48.35 } -- 0x12A9C71EF5A236F6
+local KNOWN: { [string]: Spot } = {
+    ["0xFE7B62C0C593BF6A"] = { back = 0.3690, up = 0.1544, side = 0, pitch = -0.3964, turn = 0, fov = 48.35 }, -- vise-validate: model-hash
+}
 
 local function call(name: string, sig: string, ...: any): ...any
     local result = { pcall(vise.native.call, name, sig, ...) }
