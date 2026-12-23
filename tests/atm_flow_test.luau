@@ -143,6 +143,26 @@ press(f, "accept accept")
 check("unreadable money: nothing to move", f.amount, 0)
 check("money text", Flow.money(1234567) .. Flow.money(0) .. Flow.money(100) .. Flow.money(1000), "$1,234,567$0$100$1,000")
 
+-- Why nothing can be deposited
+local function problem(w: number, b: number, r: number): string?
+    f = new(w, b, r)
+    press(f, "accept accept accept") -- Confirm at $0 must not hide the reason
+    return f.message or f:problem()
+end
+check("full account", problem(500, 1000, 0), "Your bank account is full")
+check("no cash", problem(0, 1000, 500), "You have no cash to deposit")
+check("unreadable room", problem(500, 1000, -1), "Can't read your account right now")
+check("unreadable wallet", problem(-1, 1000, 500), "Can't read your account right now")
+f = new(500, 1000, 0)
+check("none on the first page", f:problem(), nil)
+press(f, "accept")
+room = 100
+f:refresh()
+check("gone once there is room", f:problem(), nil)
+f = new(0, 0, 0)
+press(f, "down accept")
+check("none on Withdraw", f:problem(), nil)
+
 -- The camera: there and back again, at an ATM turned 45 degrees
 local View = require("atm_view")
 local r = math.sqrt(0.5)

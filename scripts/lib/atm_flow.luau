@@ -76,6 +76,20 @@ function Flow:remaining(): number
     return if from < 0 then -1 else math.max(0, from - self.amount)
 end
 
+-- Why nothing can be deposited right now, or nil when something can.
+function Flow:problem(): string?
+    if self.page ~= "deposit" then
+        return nil
+    elseif self.wallet < 0 or self.balance < 0 or self.room < 0 then
+        return "Can't read your account right now"
+    elseif self.room == 0 then
+        return "Your bank account is full"
+    elseif self.wallet == 0 then
+        return "You have no cash to deposit"
+    end
+    return nil
+end
+
 function Flow:_leave()
     if self.moved then
         self:go("bye")
@@ -90,7 +104,7 @@ end
 
 function Flow:_confirm()
     if self.amount < 1 then
-        self.message = "Choose an amount first"
+        self.message = if self:problem() == nil then "Choose an amount first" else nil -- the page shows the problem
         return
     end
     local kind = self.page

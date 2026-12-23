@@ -1,5 +1,6 @@
 1.0.1 (22 December 2026)
 - The camera is in the right place from your first visit
+- The Deposit page tells you when your account is full, you have no cash, or your account can't be read
 - Easier install: the whole mod is now one folder, packages/atm_mod
 - Updating from 1.0.0: you can delete the old files, see Installation
 

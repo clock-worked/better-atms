@@ -209,7 +209,7 @@ end
 
 local function draw_amount()
     local deposit = flow.page == "deposit"
-    label(flow.message or ("Choose how much you would like to " .. flow.page), MID, 215, 34, PALE)
+    label(flow.message or flow:problem() or ("Choose how much you would like to " .. flow.page), MID, 215, 34, PALE)
     label(if deposit then "Account Limit " .. Flow.money(flow:limit()) else "Cash " .. Flow.money(flow.wallet),
         MID, 285, 34, FAINT)
 
@@ -305,6 +305,9 @@ local function press(action: string)
     flow:press(action)
     if flow.page == "history" and before.page ~= "history" then
         read_rows()
+    elseif flow.page == "deposit" and before.page ~= "deposit" and flow:problem() ~= nil then
+        vise.log(string.format("ATM: no deposit possible: %s (cash %d, balance %d, room %d)",
+            flow:problem(), flow.wallet, flow.balance, flow.room))
     end
     local event = Sound.event(action, before, flow)
     if event ~= nil then
