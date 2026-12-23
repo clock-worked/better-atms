@@ -3,6 +3,8 @@
 /atm-keys/
 /dist/
 /out/
+/tools/
+__pycache__/
 *.psd
 /*.png
 *.obj

@@ -1,4 +1,4 @@
-"""Makes the release zip, one VISE package folder: python package.py <output folder of build.cmd>"""
+"""Makes the release zip, one VISE package folder: python package.py <output folder of build.cmd> [folder for the zip]"""
 import json
 import re
 import sys
@@ -44,8 +44,9 @@ for path in modules:
 for name in ("README.md", "CHANGELOG.md", "LICENSE"):
     files[name] = (root / name).read_bytes()
 
-(root / "dist").mkdir(exist_ok=True)
-target = root / "dist" / f"Better-ATMs-{version}.zip"
+folder = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "dist"
+folder.mkdir(exist_ok=True)
+target = folder / f"Better-ATMs-{version}.zip"
 with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as out:
     for name, data in files.items():
         out.writestr(f"packages/{ID}/{name}", data)
