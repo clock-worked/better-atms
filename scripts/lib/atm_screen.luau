@@ -488,6 +488,8 @@ function Screen.open(id: string): boolean
     local place = View.place(atm)
     if place == nil then
         vise.log("ATM: this ATM has no screen point")
+        vise.events.emit("atm-mod:refuse", { id = id })
+        UI.notify("This ATM keeps the original screen. Use it again.")
         return false
     end
     local made: any = call("GRAPHICS::_ALLOCATE_RENDER_TARGET", "i32,i32,i32,i32->i32", 1024, 1024, 0x1C, 0)

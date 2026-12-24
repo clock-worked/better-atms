@@ -10,14 +10,15 @@
 //
 // If that hook does not fit, stage 3 is used: the stock prompt is kept away and
 // the script offers its own. An ATM marked "in use" (ENTITY::_SET_ENTITY_INTERACTION_ENABLED) shows no
-// prompt and cannot be opened. ATMs of known models are found as the game's own
-// scripts check them. Another kind is learned the first time it is used: the
-// game marks an object in use, then takes player control with the reason
-// joaat("atmcontrol").
+// prompt and cannot be opened. ATMs of the models below are found as the game's own
+// scripts check them, and when one is used. Another kind is learned the first time
+// it is used: the game marks an object in use, then takes player control with the
+// reason joaat("atmcontrol").
 //
 // Events: the script sends "atm-mod:hold" about once a second; without it the
 // stock ATMs come back after 3 s. "atm-mod:atms" carries [{id, x, y, z, stock}]
-// (stock: the stock prompt is there to use), "atm-mod:use" {id}.
+// (stock: the stock prompt is there to use), "atm-mod:use" {id}. The script answers
+// "atm-mod:refuse" {id} when it cannot draw on that kind: it stays stock from then on.
 #include <vise.hpp>
 #include <vise_natives.hpp>
 
@@ -28,6 +29,7 @@
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -56,6 +58,26 @@ constexpr size_t event_size = 0x60;
 constexpr uint32_t atm_control = 0x95310819; // joaat("atmcontrol")
 constexpr size_t max_atms = 16;
 
+// Every ATM in the table of models that the scripts of 1.0.2.1 use
+// (story000_script.rpf), but for the two made for cutscenes.
+constexpr uint64_t atm_models[]{
+    0xEC5FCEF29EDFCC56, // prop_am_atm_03a
+    0x08D148587BC7400B, // prop_am_atm_05a
+    0x291C1A572E738170, // prop_am_atm_05b
+    0x12A9C71EF5A236F6, // prop_am_atm_bankofliberty_01a
+    0xFE7B62C0C593BF6A, // prop_am_atm_bluecourt_01a
+    0xB04DC47D9F146A23, // prop_am_atm_conv_01a
+    0x8F05406F0830A899, // prop_am_atm_fleeca_01a
+    0xBE6C72B30FB3C7AD, // prop_am_atm_generic_01a
+    0xEFB39D51127C980C, // prop_am_atm_int_bankofliberty_01a
+    0xB1DBD8E135A8BA41, // prop_am_atm_int_fleeca_01a
+    0xCE0955C4EDBF3B0A, // prop_am_atm_int_lombank_01a
+    0x849CBA833C6842C1, // prop_am_atm_int_mazebank_01a
+    0x9330962B0BF3814C, // prop_am_atm_leonida_01a
+    0x3D07DC0EFCE084B5, // prop_am_atm_lombank_01a
+    0x8F5E4E9FECD583E2, // prop_am_atm_mazebank_01a
+};
+
 struct Event {
     enum Kind { used, released, model_seen } kind;
     Entity entity;
@@ -80,14 +102,15 @@ thread_local bool own_call = false; // our own marks pass through the hook too
 struct Mod {
     vise::Host host{nullptr};
     NativeHandler *in_use{}, *control{}, *model{}, *event{}, *list{};
-    vise_handle_t hooks[5]{}, tick{}, hold{}, done{};
+    vise_handle_t hooks[5]{}, tick{}, hold{}, done{}, refuse{};
     std::atomic<bool> running{false}, holding{false};
+    std::atomic<uint64_t> session{0}; // the first half of every entity's handle
     bool takeover = false; // set once, before running
 
-    std::mutex lock; // guards these six
+    std::mutex lock; // guards these seven
     std::vector<Entity> marked; // objects in use, newest last
-    std::vector<uint64_t> models{0x12A9C71EF5A236F6, 0xB04DC47D9F146A23, 0xBE6C72B30FB3C7AD,
-                                 0xFE7B62C0C593BF6A};
+    std::vector<uint64_t> models{std::begin(atm_models), std::end(atm_models)};
+    std::vector<uint64_t> refused; // models our script cannot draw on
     std::vector<Event> events;
     std::vector<Entity> known; // ATMs seen, newest last
     std::vector<Use> uses;     // hidden events
@@ -167,6 +190,7 @@ void on_model(GameCall* call)
     mod.model(call);
     if (!ok)
         return;
+    mod.session = entity.lo;
     try {
         const uint64_t model = call->result[0];
         std::lock_guard guard(mod.lock);
@@ -179,6 +203,21 @@ void on_model(GameCall* call)
     }
 }
 
+// The event names what is used: when that is an ATM, know it, seen before or not.
+void look(const uint32_t* data)
+{
+    const auto half = [&](int at) { return data[at] | static_cast<uint64_t>(data[at + 1]) << 32; };
+    uint64_t args[2]{half(8), half(10)};
+    if (!mod.model || !args[1] || !args[0] || args[0] != mod.session)
+        return;
+    uint64_t result[4]{};
+    GameCall ask{args, result, 2, 0};
+    mod.model(&ask);
+    std::lock_guard guard(mod.lock);
+    if (std::ranges::find(mod.models, result[0]) != mod.models.end())
+        know({args[0], args[1]});
+}
+
 // Whether to hide this "player uses this" event: it is about an ATM, and not one
 // the stock script was already working with when we came.
 bool hide(const uint32_t* data, bool listed)
@@ -186,6 +225,7 @@ bool hide(const uint32_t* data, bool listed)
     Use use{};
     std::memcpy(use.data.data(), data, event_size);
     use.listed = listed;
+    look(data);
     std::lock_guard guard(mod.lock);
     for (const auto& atm : mod.known) {
         const std::array<uint32_t, 2> id{static_cast<uint32_t>(atm.hi), static_cast<uint32_t>(atm.hi >> 32)};
@@ -296,6 +336,8 @@ void learn(const Event& e)
             const auto model = call.return_u64();
             log("stock ATM used: object " + hex(e.entity.hi) + ", model " + hex(model));
             std::lock_guard guard(mod.lock);
+            if (std::ranges::find(mod.refused, model) != mod.refused.end())
+                return;
             if (std::ranges::find(mod.models, model) == mod.models.end() && mod.models.size() < 64)
                 mod.models.push_back(model);
             know(e.entity);
@@ -366,6 +408,33 @@ void send_use(const Use& use)
 void VISE_CALL on_done(void*, vise_str_view_t, vise_str_view_t)
 {
     mod.finished = true;
+}
+
+// {"id":"0x..."}: our script cannot draw on this ATM. Its kind is the stock script's.
+void VISE_CALL on_refuse(void*, vise_str_view_t, vise_str_view_t data) try
+{
+    const std::string text(data.data, data.len);
+    const auto at = text.find("0x");
+    const uint64_t id = at == text.npos ? 0 : std::strtoull(text.c_str() + at, nullptr, 16);
+    Entity entity{};
+    std::lock_guard guard(mod.lock);
+    for (const auto& atm : mod.known)
+        if (atm.hi == id)
+            entity = atm;
+    if (!entity.hi)
+        return;
+    vise::NativeCall call;
+    call.push_handle(entity);
+    if (mod.host.invoke_native(EN::GET_ENTITY_MODEL, call) != VISE_OK)
+        return;
+    const auto model = call.return_u64();
+    std::erase(mod.models, model);
+    mod.refused.push_back(model);
+    std::erase(mod.known, entity);
+    std::erase(mod.taken, entity);
+    std::erase_if(mod.atms, [&](const Atm& atm) { return atm.entity == entity; });
+    log("cannot draw on model " + hex(model) + "; it keeps the stock screen");
+} catch (...) {
 }
 
 void VISE_CALL on_hold(void*, vise_str_view_t, vise_str_view_t)
@@ -459,7 +528,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
         return VISE_ERR_ALREADY_REGISTERED;
     if (!api.has_hooks())
         return VISE_ERR_NOT_SUPPORTED;
-    if (const auto status = vise::fill_info(info, "atm-mod", "1.0.2", "Chadwick2332"); status != VISE_OK)
+    if (const auto status = vise::fill_info(info, "atm-mod", "1.1.0", "Chadwick2332"); status != VISE_OK)
         return status;
     info->abi_minor = 6;
     vise_target_image_info_v1 image{};
@@ -476,6 +545,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
     if (status == VISE_OK)
         status = api.subscribe_event("atm-mod:done", on_done, nullptr, &mod.done);
     if (status == VISE_OK)
+        status = api.subscribe_event("atm-mod:refuse", on_refuse, nullptr, &mod.refuse);
+    if (status == VISE_OK)
         status = hook(api, image, in_use_rva, on_in_use, &mod.in_use, &mod.hooks[0]);
     if (status == VISE_OK)
         status = hook(api, image, control_rva, on_control, &mod.control, &mod.hooks[1]);
@@ -487,6 +558,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) try
             api.unsubscribe_event(mod.hold);
         if (mod.done.id)
             api.unsubscribe_event(mod.done);
+        if (mod.refuse.id)
+            api.unsubscribe_event(mod.refuse);
         if (mod.tick.id)
             api.unregister_tick(mod.tick);
         mod.host = vise::Host(nullptr);

@@ -13,10 +13,10 @@ local ZYX = 2
 export type Spot = { back: number, up: number, side: number, pitch: number, turn: number, fov: number }
 export type Place = { x: number, y: number, z: number, fx: number, fy: number, heading: number, model: string }
 
--- As the stock ATM's own camera was at two models; the first does for the others.
-local DEFAULT: Spot = { back = 0.3683, up = 0.1561, side = 0, pitch = -0.4010, turn = 0, fov = 48.35 } -- 0x12A9C71EF5A236F6
+-- As the stock ATM's own camera was at two models, 2 mm apart: the first does for the others.
+local DEFAULT: Spot = { back = 0.3683, up = 0.1561, side = 0, pitch = -0.4010, turn = 0, fov = 48.35 } -- Bank of Liberty, 0x12A9C71EF5A236F6
 local KNOWN: { [string]: Spot } = {
-    ["0xFE7B62C0C593BF6A"] = { back = 0.3690, up = 0.1544, side = 0, pitch = -0.3964, turn = 0, fov = 48.35 }, -- vise-validate: model-hash
+    ["0xFE7B62C0C593BF6A"] = { back = 0.3690, up = 0.1544, side = 0, pitch = -0.3964, turn = 0, fov = 48.35 }, -- BlueCourt; vise-validate: model-hash
 }
 
 local function call(name: string, sig: string, ...: any): ...any

@@ -1,3 +1,9 @@
+1.1.0 (24 December 2026)
+- Knows 15 kinds of ATM from the start instead of 4, including Fleeca, Maze Bank, Lombank, Leonida and ATMs inside banks
+- New kinds no longer show the original screen the first time you use them
+- An ATM the mod can't draw on keeps its original screen
+- Updating from 1.0.1 or newer: close the game, delete packages/atm_mod, then extract the new version
+
 1.0.2 (23 December 2026)
 - Fixed the Transactions page showing "Unknown $0" instead of your own transactions
 - Updating from 1.0.1: close the game, delete packages/atm_mod, then extract the new version

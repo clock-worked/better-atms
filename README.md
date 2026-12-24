@@ -21,6 +21,7 @@ same animation, much less hassle.
 - **Deposit it all:** deposits start at the most you can deposit.
 - **Says what is wrong:** the Deposit page tells you when your account is full or you have no cash.
 - **Your real transactions:** the game's own list, with its names and pictures.
+- **Knows its ATMs:** 15 kinds from the start, from street corners to bank lobbies.
 - **Feels original:** the game's own prompt, walk-up, animation and sounds, drawn on the ATM's own screen.
 - **Switch any time:** Page Down brings the original ATM back.
 
@@ -67,7 +68,6 @@ all `scripts/lib/atm_*.luau` files and the `Better ATMs` folder.
 ## Not working?
 
 - **The original ATM shows up:** the mod is on when the game starts, and Page Down turns it off.
-  A kind of ATM the mod does not know yet also shows the original screen the first time you use it.
 - **Nothing changed at all:** open `vise.log`, next to your runner. It should have the lines
   `atm-mod: ready` and `ATM: custom ATM script loaded`. If not, check your VISE version and
   the folder from step 3.

@@ -12,7 +12,7 @@ namespace EN = vise::natives::ENTITY;
 struct GameCall { uint64_t* args; uint64_t* result; int32_t n; int32_t r; };
 using Fn = void (*)(GameCall*);
 struct Call { uint64_t hash; std::vector<uint64_t> args; };
-static vise_tick_fn tick; static vise_event_fn hold, done;
+static vise_tick_fn tick; static vise_event_fn hold, done, refuse;
 static std::map<uint64_t, Fn> detours;
 static bool stock_opened = false;
 static std::string logs, sent, used, build = "1.0.2.1";
@@ -59,6 +59,7 @@ static bool reads(uint64_t e, uint32_t type = 0x7D6FD320, uint64_t size = 0x60)
 static bool lists(uint64_t e)
 {
     for (int i = 0; i < 24; ++i) event_data[i] = 0x1000 + i;
+    event_data[8] = static_cast<uint32_t>(session); event_data[9] = static_cast<uint32_t>(session >> 32);
     event_data[10] = static_cast<uint32_t>(e); event_data[11] = static_cast<uint32_t>(e >> 32);
     const uint32_t all[8]{0x63991843, 0x7D6FD320, 0x7D6FD320, 0x5EEA8E78, 0, 0, 0, 0};
     std::memcpy(listed_types, all, sizeof all);
@@ -87,6 +88,7 @@ int main(int argc, char**)
     h.register_tick = [](void*, vise_tick_fn f, void*, vise_handle_t* o) -> vise_status_t { tick = f; o->id = 1; return VISE_OK; };
     h.subscribe_event = [](void*, vise_str_view_t n, vise_event_fn f, void*, vise_handle_t* o) -> vise_status_t {
         if (std::string(n.data, n.len) == "atm-mod:done") { done = f; o->id = 3; return VISE_OK; }
+        if (std::string(n.data, n.len) == "atm-mod:refuse") { refuse = f; o->id = 9; return VISE_OK; }
         CHECK(std::string(n.data, n.len) == "atm-mod:hold"); hold = f; o->id = 2; return VISE_OK; };
     h.emit_event = [](void*, vise_str_view_t n, vise_str_view_t p, uint32_t) -> vise_status_t {
         if (std::string(n.data, n.len) == "atm-mod:use") { used.append(p.data, p.len); return VISE_OK; }
@@ -151,6 +153,16 @@ int main(int argc, char**)
         keep(); CHECK(reads(atm)); mark(atm, true); lock_controls(0x95310819); t();
         CHECK(has("stock ATM used: object 0x0002037A6B2AABD6")); CHECK(reads(atm));
         mark(atm, false); CHECK(!reads(atm)); t(); CHECK(used.find("ABD6") != used.npos && calls.empty());
+        // A known kind that no script ever asked about is ours the first time it is used
+        constexpr uint64_t fleeca = 0x2037A6B2AABE0, fleeca2 = 0x2037A6B2AABE1;
+        models[fleeca] = models[fleeca2] = 0x8F05406F0830A899;
+        CHECK(!lists(fleeca)); t(.016); CHECK(used == R"({"id":"0x0002037A6B2AABE0"})");
+        // One our script cannot draw on goes back to the stock script, and so do others like it
+        const std::string answer = R"({"id":"0x0002037A6B2AABE0"})";
+        refuse(nullptr, {}, vise::view(answer)); CHECK(has("cannot draw on model 0x8F05406F0830A899"));
+        CHECK(lists(fleeca)); CHECK(lists(fleeca2)); CHECK(!lists(court)); t(.016);
+        mark(fleeca, true); lock_controls(0x95310819); t(); mark(fleeca, false); CHECK(lists(fleeca)); // using it does not teach it again
+        refuse(nullptr, {}, {}); CHECK(!lists(court)); t(.016);
         keep(); t(3.1); CHECK(has("script gone") && calls.empty()); CHECK(reads(court)); CHECK(lists(court)); // switched off
         keep(); t(.016); CHECK(!reads(court));
         down(&h); CHECK(reads(court)); CHECK(lists(court));
