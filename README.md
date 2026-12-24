@@ -39,8 +39,8 @@ work but have not been tested. The game, the runner and VISE are not included.
 
 1. Install VISE 0.9.7 or newer and start the game once to check that it works.
 2. Close the game.
-3. Extract the zip into the folder with `vodka.exe` (other runners: the one with
-   `vise_core.dll`). You should now have `packages/atm_mod/vise.mod.json` there.
+3. Extract the zip into the folder with your launcher's `.exe` (VODKA: the folder with
+   `vodka.exe`; LMB: the `bin` folder). You should now have `packages/atm_mod/vise.mod.json` there.
 4. Start the game and use any ATM.
 
 Do not put it in the `mods` folder: that one is not for VISE mods.

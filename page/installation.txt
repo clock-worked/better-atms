@@ -2,7 +2,7 @@
 
 **Before you start (all versions):** install [VISE 0.9.7 or newer](https://github.com/letilav0/VISE/releases/latest) and start the game once to check that it works. Then close the game and back up your save.
 
-The **game folder** below is the folder with `vodka.exe` (other runners: the folder with `vise_core.dll`).
+The **game folder** below is the folder with your launcher's `.exe` (VODKA: the folder with `vodka.exe`; LMB: the `bin` folder).
 
 ## Version 1.0.1 and newer
 
