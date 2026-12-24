@@ -512,7 +512,7 @@ function Screen.open(id: string): boolean
     local ok, saved = pcall(vise.storage.get, "history")
     flow = Flow.new(Bank, if ok and type(saved) == "table" then saved else {})
     History.forget()
-    History.wake()
+    History.wake(Bank.balance())
     since_money = 0
     -- A direction held while opening counts only once it is let go.
     hold = { left = math.huge, right = math.huge }

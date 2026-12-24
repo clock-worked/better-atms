@@ -6,6 +6,7 @@
 -- prompt instead and this script offers its own.
 --   Page Down  our ATM or the stock one
 
+local Bank = require("atm_bank")
 local History = require("atm_history")
 local Prompt = require("prompt_helpers")
 local Sound = require("atm_sound")
@@ -43,7 +44,7 @@ local EXIT = vise.joaat("exit")
 local step: number? = nil -- the last one, to log changes
 local take = Take.new({
     begin = function(id: string)
-        History.wake() -- it may take a few seconds: start during the walk-up
+        History.wake(Bank.balance()) -- it may take a few seconds: start during the walk-up
         Stay.begin(View.handle(id))
     end,
     arrived = Stay.arrive,

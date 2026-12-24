@@ -30,7 +30,7 @@ same animation, much less hassle.
 - [**VISE**](https://github.com/letilav0/VISE/releases/latest) **0.9.7 or newer**, with its Luau scripts.
 - ViceHook is not needed.
 
-Tested on Windows with VODKA and VISE 0.9.7. Other runners that VISE supports may
+Tested on Windows with VODKA and VISE 0.9.7 and 0.9.9. Other runners that VISE supports may
 work but have not been tested. The game, the runner and VISE are not included.
 
 ## Install

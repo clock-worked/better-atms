@@ -181,12 +181,12 @@ check("a far camera is refused", View.sane({ back = 3, up = 0, side = 0, pitch =
 -- The transactions, from a pretend game memory
 local History = require("atm_history")
 local BASE, HEAP = 0x140000000, 0x200000000
-local AT = HEAP + 0x5230 -- not the usual place: it must be searched for
+local AT = HEAP + 0x5230 -- before the place where the search begins: it must go round
 local memory: { [number]: string } = {}
 local function record(who: number, title: number, amount: number, left: number): string
     return string.pack("<I4I4I4I4I4I4I4I4i4i4", 1, 0xC0000001, who, 0, title, 0, 0x22891E19, 0xE2A10D35, amount, left)
 end
-local head = string.pack("<I4I4I4I4I4I4I4I4", (BASE + 0xABC4750) % 2 ^ 32, (BASE + 0xABC4750) // 2 ^ 32, 4, 100, 40, 0x141, 0, 0)
+local head = string.pack("<I4I4I4I4I4I4I4I4", (BASE + 0xABC4750) % 2 ^ 32, (BASE + 0xABC4750) // 2 ^ 32, 100, 100, 40, 0x141, 0, 0)
 memory[BASE + 0xABCE178] = string.pack("<I4I4", HEAP % 2 ^ 32, HEAP // 2 ^ 32)
 memory[AT] = head .. string.rep("\0", 8) .. record(0xD058819F, 0x26361B31, -100, 900) .. record(0, 0, 600, 1500)
     .. record(5, 6, -10, 1490) .. record(0, 0, -40, 1450)
@@ -202,8 +202,10 @@ History.test(function(at: number, size: number): buffer?
     return if at >= HEAP and at < HEAP + 0x890000 then buffer.create(size) else nil
 end, BASE)
 check("no list before it is looked for", History.rows(), nil)
-History.wake()
-History.tick()
+History.wake(1450)
+for _ = 1, 400 do
+    History.tick()
+end
 local rows = History.rows() :: any
 check("the list is found", rows ~= nil and #rows, 4)
 if rows ~= nil then

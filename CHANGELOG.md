@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 - 2026-12-23
+
+- The Transactions page no longer fills with "Unknown $0". The game keeps a
+  separate list for the Chapter 1 family fund, and the mod could show that one,
+  empty places included, instead of your account. It now picks the list whose
+  last balance is what is in your bank.
+
 ## 1.0.1 - 2026-12-22
 
 - The camera is where the original ATM has it from the first visit. In 1.0.0 it

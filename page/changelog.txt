@@ -1,3 +1,7 @@
+1.0.2 (23 December 2026)
+- Fixed the Transactions page showing "Unknown $0" instead of your own transactions
+- Updating from 1.0.1: close the game, delete packages/atm_mod, then extract the new version
+
 1.0.1 (22 December 2026)
 - The camera is in the right place from your first visit
 - The Deposit page tells you when your account is full, you have no cash, or your account can't be read

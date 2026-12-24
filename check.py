@@ -23,7 +23,7 @@ OUT = ROOT / "out"
 LUAU = ROOT / "tools/luau.exe"
 COMPILE = ROOT / "tools/luau-compile.exe"
 SCRIPTS = [ROOT / "scripts/atm_mod.luau", *sorted((ROOT / "scripts/lib").glob("*.luau"))]
-TESTS = ["atm_bank_test", "atm_flow_test", "atm_take_test"]
+TESTS = ["atm_bank_test", "atm_flow_test", "atm_history_test", "atm_take_test"]
 
 
 def run(*command, cwd=ROOT, limit=300):

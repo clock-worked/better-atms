@@ -11,7 +11,7 @@ local HEAP = 0xABCE178 -- where the scripts' data starts
 local LIST_TYPE = 0xABC4750 -- what the list's first field points at
 local TEXTS = 0xAB44380 -- the game's text tables
 -- From the start of the scripts' data
-local USUAL = 0x470130 -- where the list was found
+local START = 0x400000 -- the search begins here: seen at 421620 (family fund), 470130 and 490130
 local HEAP_SIZE = 0x890000
 
 local MOST = 100 -- transactions the game keeps
@@ -40,6 +40,8 @@ local image_of: () -> number? = real_image
 local image: number? = nil
 local list: number? = nil -- the list's address, once found
 local searching: number? = nil -- how far into the scripts' data
+local account = -1 -- what is in the bank; below 0 when unknown
+local best: number?, best_rank, best_age = nil, 0, -1 -- of the lists this search has seen
 local names: { [number]: string } = {} -- "" when the game has no such text
 local tables: { number }? = nil
 
@@ -60,24 +62,47 @@ end
 local function is_list(at: number): boolean
     local b = read(at, RECORD)
     return b ~= nil and image ~= nil and number64(b, 0) == image + LIST_TYPE and buffer.readu32(b, 0x0C) == MOST
-        and buffer.readu32(b, 0x08) <= MOST and buffer.readu32(b, 0x10) == RECORD
+        and buffer.readu32(b, 0x08) == MOST and buffer.readu32(b, 0x10) == RECORD
 end
 
--- Starts looking, when the list is not known or has moved.
-function History.wake()
+-- The game keeps more than one list: the family fund of Chapter 1 has its own.
+-- 3: its last balance is what is in the bank. 2: unused, as is the bank. 1: another.
+-- Also the age of its last transaction, higher is newer.
+local function judge(at: number): (number, number)
+    local b = read(at + RECORD, MOST * RECORD)
+    if b == nil then
+        return 0, -1
+    end
+    for i = MOST - 1, 0, -1 do
+        if number64(b, i * RECORD) ~= 0 then
+            return if buffer.readi32(b, i * RECORD + 36) == account then 3 else 1, buffer.readu32(b, i * RECORD)
+        end
+    end
+    return if account == 0 then 2 else 1, -1
+end
+
+-- Starts looking, when the list is not known, has moved or is not the account's.
+-- balance: what is in the bank.
+function History.wake(balance: number)
     image = image or image_of()
-    if image == nil or (list ~= nil and is_list(list)) then
+    account = balance
+    if list ~= nil and not is_list(list) then
+        list = nil
+    end
+    if image == nil or searching ~= nil or (list ~= nil and judge(list) == 3) then
         return
     end
-    list = nil
-    if searching == nil then
-        local usual = u64(image + HEAP) + USUAL
-        if is_list(usual) then
-            list = usual
-            vise.log("ATM: the game's transactions found")
-        else
-            searching = 0
-        end
+    searching, best, best_rank, best_age = START, nil, 0, -1
+end
+
+local function finish()
+    searching = nil
+    list = best
+    if list == nil then
+        vise.log("ATM: the game's transactions were not found")
+    else
+        vise.log(string.format("ATM: the game's transactions found at %X%s", list - u64((image :: number) + HEAP),
+            if best_rank == 1 then ", but the balance differs" else ""))
     end
 end
 
@@ -88,25 +113,30 @@ function History.tick()
     end
     local heap = u64(image + HEAP)
     local wanted = string.pack("<I4I4", (image + LIST_TYPE) % 0x100000000, (image + LIST_TYPE) // 0x100000000)
+    if heap == 0 then
+        finish()
+        return
+    end
     for _ = 1, PER_TICK do
         local from = searching :: number
-        if heap == 0 or from >= HEAP_SIZE then
-            searching = nil
-            vise.log("ATM: the game's transactions were not found")
-            return
-        end
         local b = read(heap + from, CHUNK)
         local text = if b then buffer.tostring(b) else ""
         local found = string.find(text, wanted, 1, true)
         while found ~= nil do
-            if is_list(heap + from + found - 1) then
-                list, searching = heap + from + found - 1, nil
-                vise.log(string.format("ATM: the game's transactions found at %X", from + found - 1))
-                return
+            local at = heap + from + found - 1
+            if is_list(at) then
+                local rank, age = judge(at)
+                if rank > best_rank or (rank == best_rank and age > best_age) then
+                    best, best_rank, best_age = at, rank, age
+                end
             end
             found = string.find(text, wanted, found + 1, true)
         end
-        searching = from + CHUNK
+        searching = (from + CHUNK) % HEAP_SIZE
+        if best_rank == 3 or searching == START then
+            finish()
+            return
+        end
     end
 end
 
@@ -206,17 +236,16 @@ function History.rows(): { Row }?
     if list == nil or not is_list(list) then
         return nil
     end
-    local count = u32(list + 8)
-    if count == 0 then
-        return {}
-    end
-    local b = read(list + RECORD, count * RECORD)
+    local b = read(list + RECORD, MOST * RECORD)
     if b == nil then
         return nil
     end
     local rows: { Row } = {}
-    for i = count - 1, 0, -1 do
+    for i = MOST - 1, 0, -1 do
         local at = i * RECORD
+        if number64(b, at) == 0 then
+            continue -- an unused place
+        end
         local low, high = buffer.readu32(b, at + 24), buffer.readu32(b, at + 28)
         table.insert(rows, {
             who = buffer.readu32(b, at + 8),
@@ -262,7 +291,7 @@ end
 function History.test(fake: Read?, base: number?)
     read = fake or real_read
     image_of = if fake then function(): number? return base end else real_image
-    image, list, searching = nil, nil, nil
+    image, list, searching, account = nil, nil, nil, -1
     History.forget()
 end
 
