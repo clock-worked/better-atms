@@ -5,6 +5,7 @@
 local Bank = require("atm_bank")
 local Contacts = require("atm_contacts")
 local Controls = require("atm_controls")
+local Echo = require("atm_echo")
 local Flow = require("atm_flow")
 local History = require("atm_history")
 local Logo = require("atm_logo")
@@ -314,16 +315,31 @@ local function press(action: string)
         Sound.play(event)
     end
 end
+-- The key, controller button and stick direction of each action, as ui_kit has them.
+local DIRECT: { [string]: { any } } = {
+    up = { "UP", "DPAD_UP", "LY", 1 }, down = { "DOWN", "DPAD_DOWN", "LY", -1 },
+    left = { "LEFT", "DPAD_LEFT", "LX", -1 }, right = { "RIGHT", "DPAD_RIGHT", "LX", 1 },
+    accept = { "RETURN", "A" }, back = { "BACK", "B" }, tab_left = { "Q", "LB" }, tab_right = { "E", "RB" },
+}
+local real: { [string]: boolean } = {} -- held, and not the echo of a press that is over
+local function read_direct(dt: number)
+    for action, d in DIRECT do
+        local direct = vise.input.is_down(d[1]) or vise.input.pad_is_down(d[2])
+            or (d[3] ~= nil and (vise.input.pad_axis(d[3]) or 0) * d[4] > 0.6)
+        real[action] = Echo.real(action, direct, Input.held(action), dt)
+    end
+end
 local function read_buttons(dt: number)
+    read_direct(dt)
     local scrolling = flow.page == "history"
     for _, action in if scrolling then HISTORY_ONCE else ONCE do
-        if Input.pressed(action) then
+        if Input.pressed(action) and real[action] then
             press(action)
             return
         end
     end
     for _, action in if scrolling then HISTORY_HELD else HELD do
-        if not Input.held(action) then
+        if not real[action] then
             hold[action] = nil
         elseif hold[action] == nil then
             hold[action] = FIRST
@@ -518,6 +534,7 @@ function Screen.open(id: string): boolean
     since_money = 0
     -- A direction held while opening counts only once it is let go.
     hold = { left = math.huge, right = math.huge }
+    Echo.reset()
     -- It stands before the camera. Transparent, not SET_ENTITY_VISIBLE or a
     -- freeze: those stick to the game script thread they were made on.
     call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", ped, 0, false)

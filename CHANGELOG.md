@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 - 2026-12-24
+
+- One press of a button no longer counts twice. When the game passed a press on
+  only after the button was let go, left on the Deposit page moved two steps.
+
 ## 1.1.0 - 2026-12-24
 
 - Knows 15 kinds of ATM from the start instead of 4. Before, a
