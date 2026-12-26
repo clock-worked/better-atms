@@ -217,6 +217,39 @@ local function draw_key(action: string, x: number, y: number, on: boolean)
     label(Input.name(action), x, y, 36, if on then PURPLE else PALE, "bold")
 end
 
+-- One of a row of choices: a button when it is the chosen one.
+local function choice(text: string, x: number, y: number, w: number, h: number, chosen: boolean, focus: boolean)
+    if chosen then
+        button(text, x, y, w, h, focus)
+    else
+        Draw.round_rect(x, y, w, h, 9, { 226, 234, 214, 0.28 })
+        label(text, x + w / 2, y + h / 2, 40, PALE, "bold")
+    end
+end
+
+local function draw_keypad()
+    local w, h, gap_x, gap_y = 176, 74, 20, 10
+    local left = MID - (w * 3 + gap_x * 2) / 2
+    for r, keys in Flow.KEYS do
+        for c, key in keys do
+            local here = flow.row == Flow.PLACE and r == flow.key_row and c == flow.key_col
+            choice(key, left + (c - 1) * (w + gap_x), 584 + (r - 1) * (h + gap_y), w, h, here, here)
+        end
+    end
+end
+
+local function draw_places()
+    local each, gap = 176, 20
+    local left = MID - (each * #Flow.PLACES + gap * (#Flow.PLACES - 1)) / 2
+    for i, name in Flow.PLACE_NAMES do
+        choice(name, left + (i - 1) * (each + gap), 690, each, 90, i == flow.place, flow.row == Flow.PLACE)
+    end
+    label("Change the amount by", MID, 640, 30, FAINT)
+    -- The buttons that pick one from anywhere on the page, at either end
+    draw_key("tab_left", left / 2, 735, flow.place > 1)
+    draw_key("tab_right", W - left / 2, 735, flow.place < #Flow.PLACES)
+end
+
 local function draw_amount()
     local deposit = flow.page == "deposit"
     label(flow.message or flow:problem() or ("Choose how much you would like to " .. flow.page), MID, 215, 34, PALE)
@@ -234,26 +267,14 @@ local function draw_amount()
     label(Flow.money(flow.amount), MID, y + 70, 66, PURPLE, "bold")
     Draw.rect(x + 20, y + 130, w - 40, 2, { 92, 42, 146, 0.35 })
     label((if deposit then "Cash left " else "Balance left ") .. Flow.money(flow:remaining()), MID, y + 170, 30, PURPLE)
-    Draw.shape("chevron_left", x + 24, y + 146, 48, 48, if flow.amount > 0 then DARK else { 52, 20, 96, 0.3 })
-    Draw.shape("chevron_right", x + w - 72, y + 146, 48, 48,
-        if flow.amount < flow:most() then DARK else { 52, 20, 96, 0.3 })
-
-    -- The digit places
-    local each, gap = 176, 20
-    local left = MID - (each * #Flow.PLACES + gap * (#Flow.PLACES - 1)) / 2
-    for i, name in Flow.PLACE_NAMES do
-        local px, py, ph = left + (i - 1) * (each + gap), 690, 90
-        if i == flow.place then
-            button(name, px, py, each, ph, flow.row == Flow.PLACE)
-        else
-            Draw.round_rect(px, py, each, ph, 9, { 226, 234, 214, 0.28 })
-            label(name, px + each / 2, py + ph / 2, 40, PALE, "bold")
-        end
+    if flow.keypad then
+        draw_keypad()
+    else
+        Draw.shape("chevron_left", x + 24, y + 146, 48, 48, if flow.amount > 0 then DARK else { 52, 20, 96, 0.3 })
+        Draw.shape("chevron_right", x + w - 72, y + 146, 48, 48,
+            if flow.amount < flow:most() then DARK else { 52, 20, 96, 0.3 })
+        draw_places()
     end
-    label("Change the amount by", MID, 640, 30, FAINT)
-    -- The buttons that pick one from anywhere on the page, at either end
-    draw_key("tab_left", left / 2, 735, flow.place > 1)
-    draw_key("tab_right", W - left / 2, 735, flow.place < #Flow.PLACES)
 
     local fw = 527
     button("Back", MID - 15 - fw, 957, fw, 88, flow.row == Flow.FOOTER and flow.footer == Flow.BACK, true)
@@ -308,13 +329,14 @@ end
 -- Left and right repeat at one steady pace while held: the original's
 -- speeding up is what made it miss.
 local FIRST, NEXT = 0.4, 0.14
-local ONCE = { "up", "down", "accept", "back", "tab_left", "tab_right" }
+local ONCE = { "up", "down", "accept", "back", "tab_left", "tab_right", "extra" }
 local HELD = { "left", "right" }
 local HISTORY_ONCE = { "accept", "back", "tab_left", "tab_right" }
 local HISTORY_HELD = { "up", "down" } -- scrolls while held
 local function press(action: string)
     local before = { page = flow.page, amount = flow.amount, place = flow.place, row = flow.row, footer = flow.footer,
-        message = flow.message, changed = flow.changed, top = flow.top }
+        message = flow.message, changed = flow.changed, top = flow.top, keypad = flow.keypad,
+        key_row = flow.key_row, key_col = flow.key_col }
     flow:press(action)
     if flow.page == "history" and before.page ~= "history" then
         read_rows()
@@ -332,6 +354,7 @@ local DIRECT: { [string]: { any } } = {
     up = { "UP", "DPAD_UP", "LY", 1 }, down = { "DOWN", "DPAD_DOWN", "LY", -1 },
     left = { "LEFT", "DPAD_LEFT", "LX", -1 }, right = { "RIGHT", "DPAD_RIGHT", "LX", 1 },
     accept = { "RETURN", "A" }, back = { "BACK", "B" }, tab_left = { "Q", "LB" }, tab_right = { "E", "RB" },
+    extra = { "F", "Y" },
 }
 local real: { [string]: boolean } = {} -- held, and not the echo of a press that is over
 local function read_direct(dt: number)
@@ -341,12 +364,32 @@ local function read_direct(dt: number)
         real[action] = Echo.real(action, direct, Input.held(action), dt)
     end
 end
+-- The number keys, above the letters and on the right of the keyboard.
+local function read_digits()
+    for digit = 0, 9 do
+        local top, side = vise.input.just_pressed(0x30 + digit), vise.input.just_pressed(0x60 + digit)
+        if (top or side) and (flow.page == "deposit" or flow.page == "withdraw") then
+            press(tostring(digit))
+        end
+    end
+end
+-- What a button does here: Backspace takes a typed digit back before it leaves the
+-- page, B on the controller always leaves.
+local function meaning(action: string): string
+    if action == "extra" then
+        return "keypad"
+    elseif action == "back" and flow.typing and vise.input.is_down("BACK") then
+        return "erase"
+    end
+    return action
+end
 local function read_buttons(dt: number)
     read_direct(dt)
+    read_digits()
     local scrolling = flow.page == "history"
     for _, action in if scrolling then HISTORY_ONCE else ONCE do
         if Input.pressed(action) and real[action] then
-            press(action)
+            press(meaning(action))
             return
         end
     end
@@ -419,7 +462,7 @@ end
 -- True while one of the menu buttons is down: a press that closed our screen
 -- must not reach the game.
 function Screen.pressing(): boolean
-    for _, action in { "up", "down", "left", "right", "accept", "back", "tab_left", "tab_right" } do
+    for _, action in { "up", "down", "left", "right", "accept", "back", "tab_left", "tab_right", "extra" } do
         if Input.held(action) then
             return true
         end
@@ -482,8 +525,13 @@ function view:draw(_on_top: boolean)
     if flow.page == "bye" then
         return
     end
-    local hints = { { "accept", "Select" }, { "back", if flow.page == "home" then "Exit" else "Back" } }
-    if flow.page == "history" then
+    -- Keep these short: the kit draws at most 360 pieces a frame and a letter here
+    -- takes 5, its outline first. Past that, letters are left black or missing.
+    local erase = flow.typing and Input.device() == "keyboard"
+    local hints = { { "accept", "Select" }, { "back", if flow.page == "home" then "Exit" elseif erase then "Erase" else "Back" } }
+    if flow.page == "deposit" or flow.page == "withdraw" then
+        table.insert(hints, 1, { "extra", if flow.keypad then "Close" else "Keypad" })
+    elseif flow.page == "history" then
         table.insert(hints, 1, { "down", "Scroll" })
     end
     UI.hints(hints)

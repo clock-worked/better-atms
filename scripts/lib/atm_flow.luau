@@ -3,19 +3,21 @@
 -- calls no natives, so it can be tested with a pretend bank.
 --
 -- On Deposit and Withdraw the player picks a digit place (1, 10 ... 100K);
--- left and right then change the amount by exactly that much.
+-- left and right then change the amount by exactly that much. The amount can also
+-- be typed: with the number keys, or on a keypad that takes the places' row.
 
 local Flow = {}
 Flow.__index = Flow
 
 Flow.PLACES = { 1, 10, 100, 1000, 10000, 100000 }
 Flow.PLACE_NAMES = { "1", "10", "100", "1K", "10K", "100K" }
+Flow.KEYS = { { "1", "2", "3" }, { "4", "5", "6" }, { "7", "8", "9" }, { "Max", "0", "Erase" } }
 Flow.HOME = { "deposit", "withdraw", "history" }
 local HISTORY_MAX = 100 -- as many as the game keeps
 Flow.VISIBLE = 7 -- transactions on the page at once
 
 -- Rows of an amount page, top to bottom.
-Flow.AMOUNT, Flow.PLACE, Flow.FOOTER = 1, 2, 3
+Flow.AMOUNT, Flow.PLACE, Flow.FOOTER = 1, 2, 3 -- PLACE is the keypad while that is open
 Flow.BACK, Flow.CONFIRM = 1, 2
 
 export type Entry = { kind: string, amount: number }
@@ -49,6 +51,9 @@ function Flow:go(page: string)
     self.top = 1
     self.footer = Flow.CONFIRM
     self.amount = if page == "deposit" then self:most() else 0 -- a deposit starts at everything
+    self.typing = false -- true while the next digit goes behind the amount instead of replacing it
+    self.keypad = false
+    self.key_row, self.key_col = 1, 1
     self.message = nil
     self.done = false
 end
@@ -138,10 +143,72 @@ function Flow:_press_home(action: string)
     end
 end
 
+function Flow:_set(amount: number)
+    self.amount = math.clamp(amount, 0, self:most())
+    self.message = nil
+end
+
+function Flow:_type(digit: number)
+    self:_set(if self.typing then self.amount * 10 + digit else digit)
+    self.typing = self.amount > 0
+end
+
+function Flow:_erase()
+    self:_set(self.amount // 10)
+    self.typing = self.amount > 0
+end
+
+function Flow:_open_keypad(open: boolean)
+    self.keypad = open
+    self.key_row, self.key_col = 1, 1
+    self.row = if open then Flow.PLACE else Flow.AMOUNT
+end
+
+-- The keypad's keys; false when the press is not for them.
+function Flow:_press_keypad(action: string): boolean
+    if action == "up" then
+        self.key_row = math.max(1, self.key_row - 1)
+    elseif action == "down" and self.key_row < #Flow.KEYS then
+        self.key_row += 1
+    elseif action == "left" or action == "right" then
+        self.key_col = math.clamp(self.key_col + (if action == "left" then -1 else 1), 1, #Flow.KEYS[1])
+    elseif action == "accept" then
+        local key = Flow.KEYS[self.key_row][self.key_col]
+        if key == "Max" then
+            self:_set(self:most())
+            self.typing = false
+        elseif key == "Erase" then
+            self:_erase()
+        else
+            self:_type(tonumber(key) :: number)
+        end
+    else
+        return false
+    end
+    return true
+end
+
 function Flow:_press_amount(action: string)
+    local digit = if #action == 1 then tonumber(action) else nil
+    if digit ~= nil or action == "erase" then
+        if digit ~= nil then
+            self:_type(digit)
+        else
+            self:_erase()
+        end
+        self.row = if self.keypad then Flow.PLACE else Flow.AMOUNT -- Confirm takes a new press
+        return
+    elseif action == "keypad" or (action == "back" and self.keypad) then
+        self:_open_keypad(not self.keypad)
+        return
+    elseif self.keypad and (action == "tab_left" or action == "tab_right") then
+        return -- the places are not on show
+    elseif self.keypad and self.row == Flow.PLACE and self:_press_keypad(action) then
+        return
+    end
     local step = if action == "left" then -1 elseif action == "right" then 1 else 0
     if action == "up" then
-        self.row = math.max(Flow.AMOUNT, self.row - 1)
+        self.row = math.max(if self.keypad then Flow.PLACE else Flow.AMOUNT, self.row - 1)
     elseif action == "down" then
         self.row = math.min(Flow.FOOTER, self.row + 1)
     elseif action == "tab_left" or action == "tab_right" then
@@ -152,6 +219,7 @@ function Flow:_press_amount(action: string)
         self.message = nil
         if self.row == Flow.AMOUNT then
             self.amount = math.clamp(self.amount + step * Flow.PLACES[self.place], 0, self:most())
+            self.typing = false
         elseif self.row == Flow.PLACE then
             self.place = math.clamp(self.place + step, 1, #Flow.PLACES)
         else
@@ -170,7 +238,8 @@ function Flow:_press_amount(action: string)
     end
 end
 
--- One press: up, down, left, right, accept, back, tab_left or tab_right.
+-- One press: up, down, left, right, accept, back, tab_left or tab_right; for an
+-- amount also a digit ("0" to "9"), erase (its last digit) or keypad (open, close).
 function Flow:press(action: string)
     if self.page == "home" then
         self:_press_home(action)
