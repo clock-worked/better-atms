@@ -208,6 +208,15 @@ local function draw_history()
     button("Back", MID - BUTTON_W / 2, 957, BUTTON_W, 88, true, true)
 end
 
+-- The button or key for an action in the page's colours, round its middle; faint
+-- when it does nothing now.
+local function draw_key(action: string, x: number, y: number, on: boolean)
+    local keyboard = Input.device() == "keyboard"
+    local w, h = if keyboard then 64 else 100, 64
+    Draw.round_rect(x - w / 2, y - h / 2, w, h, if keyboard then 10 else 22, if on then PALE else { 226, 234, 214, 0.28 })
+    label(Input.name(action), x, y, 36, if on then PURPLE else PALE, "bold")
+end
+
 local function draw_amount()
     local deposit = flow.page == "deposit"
     label(flow.message or flow:problem() or ("Choose how much you would like to " .. flow.page), MID, 215, 34, PALE)
@@ -242,6 +251,9 @@ local function draw_amount()
         end
     end
     label("Change the amount by", MID, 640, 30, FAINT)
+    -- The buttons that pick one from anywhere on the page, at either end
+    draw_key("tab_left", left / 2, 735, flow.place > 1)
+    draw_key("tab_right", W - left / 2, 735, flow.place < #Flow.PLACES)
 
     local fw = 527
     button("Back", MID - 15 - fw, 957, fw, 88, flow.row == Flow.FOOTER and flow.footer == Flow.BACK, true)
@@ -471,10 +483,7 @@ function view:draw(_on_top: boolean)
         return
     end
     local hints = { { "accept", "Select" }, { "back", if flow.page == "home" then "Exit" else "Back" } }
-    if flow.page == "deposit" or flow.page == "withdraw" then
-        table.insert(hints, 1, { "tab_right", "Digit +" })
-        table.insert(hints, 1, { "tab_left", "Digit -" })
-    elseif flow.page == "history" then
+    if flow.page == "history" then
         table.insert(hints, 1, { "down", "Scroll" })
     end
     UI.hints(hints)

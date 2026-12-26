@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- LB and RB, or Q and E on the keyboard, are shown at both ends of the digits.
+  They already picked the digit without leaving the amount; now you can see it
+  where you look. The "Digit -" and "Digit +" hints at the bottom, which said the
+  same, are gone.
+
 ## 1.1.1 - 2026-12-24
 
 - One press of a button no longer counts twice. When the game passed a press on
