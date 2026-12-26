@@ -22,6 +22,7 @@ same animation, much less hassle.
 - **Says what is wrong:** the Deposit page tells you when your account is full or you have no cash.
 - **Your real transactions:** the game's own list, with its names and pictures.
 - **Knows its ATMs:** 15 kinds from the start, from street corners to bank lobbies.
+- **English and French:** it follows the language of the game.
 - **Feels original:** the game's own prompt, walk-up, animation and sounds, drawn on the ATM's own screen.
 - **Switch any time:** Page Down brings the original ATM back.
 
@@ -78,7 +79,7 @@ all `scripts/lib/atm_*.luau` files and the `Better ATMs` folder.
 
 - After about 8 seconds at the ATM the character plays the leaving animation early, behind
   the screen. The screen stays open and works.
-- The buttons and messages are in English only.
+- The buttons and messages are in English and French only; in another language they are in English.
 
 ## How it works
 

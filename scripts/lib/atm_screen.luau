@@ -10,11 +10,13 @@ local Flow = require("atm_flow")
 local History = require("atm_history")
 local Logo = require("atm_logo")
 local Sound = require("atm_sound")
+local Text = require("atm_text")
 local UI = require("ui_kit")
 local View = require("atm_view")
 
 local Draw = UI.draw
 local Input = UI.input
+local T = Text.get
 
 local Screen = {}
 
@@ -107,11 +109,11 @@ local function button(text: string, x: number, y: number, w: number, h: number, 
 end
 
 local function draw_home()
-    label(flow.message or "Select one of the following options", MID, 330, 34, PALE)
+    label(flow.message or T("Select one of the following options"), MID, 330, 34, PALE)
     for i, text in { "Deposit", "Withdraw", "Transactions" } do
-        button(text, MID - BUTTON_W / 2, 411 + (i - 1) * 124, BUTTON_W, BUTTON_H, flow.row == i)
+        button(T(text), MID - BUTTON_W / 2, 411 + (i - 1) * 124, BUTTON_W, BUTTON_H, flow.row == i)
     end
-    button("Exit", MID - BUTTON_W / 2, 957, BUTTON_W, 88, flow.row == 4, true)
+    button(T("Exit"), MID - BUTTON_W / 2, 957, BUTTON_W, 88, flow.row == 4, true)
 end
 
 -- The original's rows ----------------------------------------------------------
@@ -162,7 +164,7 @@ end
 local function name_of(row: any): string
     if row.name == nil then
         local contact = Contacts[row.who]
-        row.name = (if contact then History.text(contact.name) else nil) or History.text(row.title) or "Unknown"
+        row.name = (if contact then History.text(contact.name) else nil) or History.text(row.title) or T("Unknown")
     end
     return row.name
 end
@@ -177,7 +179,7 @@ local function read_rows()
         for _, entry in flow.history do
             local deposit = entry.kind == "deposit"
             table.insert(found :: { any }, { who = 0, title = 1, amount = if deposit then entry.amount else -entry.amount,
-                balance = 0, name = if deposit then "Deposit" else "Withdrawal" })
+                balance = 0, name = T(if deposit then "Deposit " else "Withdrawal") })
         end
     end
     rows = found
@@ -186,7 +188,7 @@ end
 
 local function draw_history()
     if #rows == 0 then
-        label("No transactions yet", MID, 520, 34, PALE)
+        label(T("No transactions yet"), MID, 520, 34, PALE)
     end
     for i = 0, Flow.VISIBLE - 1 do
         local row = rows[flow.top + i]
@@ -205,7 +207,7 @@ local function draw_history()
         local bar = math.max(44, whole * Flow.VISIBLE / #rows)
         Draw.rect(1322, ROW_Y + (whole - bar) * (flow.top - 1) / (#rows - Flow.VISIBLE), 4, bar, { 226, 234, 214, 0.5 })
     end
-    button("Back", MID - BUTTON_W / 2, 957, BUTTON_W, 88, true, true)
+    button(T("Back"), MID - BUTTON_W / 2, 957, BUTTON_W, 88, true, true)
 end
 
 -- The button or key for an action in the page's colours, round its middle; faint
@@ -219,8 +221,8 @@ end
 
 local function draw_amount()
     local deposit = flow.page == "deposit"
-    label(flow.message or flow:problem() or ("Choose how much you would like to " .. flow.page), MID, 215, 34, PALE)
-    label(if deposit then "Account Limit " .. Flow.money(flow:limit()) else "Cash " .. Flow.money(flow.wallet),
+    label(flow.message or flow:problem() or T("Choose how much you would like to " .. flow.page), MID, 215, 34, PALE)
+    label(if deposit then T("Account Limit ") .. Flow.money(flow:limit()) else T("Cash ") .. Flow.money(flow.wallet),
         MID, 285, 34, FAINT)
 
     -- The amount, with the arrows that count it
@@ -233,7 +235,7 @@ local function draw_amount()
     Draw.round_rect(x, y, w, h, 9, PALE)
     label(Flow.money(flow.amount), MID, y + 70, 66, PURPLE, "bold")
     Draw.rect(x + 20, y + 130, w - 40, 2, { 92, 42, 146, 0.35 })
-    label((if deposit then "Cash left " else "Balance left ") .. Flow.money(flow:remaining()), MID, y + 170, 30, PURPLE)
+    label(T(if deposit then "Cash left " else "Balance left ") .. Flow.money(flow:remaining()), MID, y + 170, 30, PURPLE)
     Draw.shape("chevron_left", x + 24, y + 146, 48, 48, if flow.amount > 0 then DARK else { 52, 20, 96, 0.3 })
     Draw.shape("chevron_right", x + w - 72, y + 146, 48, 48,
         if flow.amount < flow:most() then DARK else { 52, 20, 96, 0.3 })
@@ -250,14 +252,14 @@ local function draw_amount()
             label(name, px + each / 2, py + ph / 2, 40, PALE, "bold")
         end
     end
-    label("Change the amount by", MID, 640, 30, FAINT)
+    label(T("Change the amount by"), MID, 640, 30, FAINT)
     -- The buttons that pick one from anywhere on the page, at either end
     draw_key("tab_left", left / 2, 735, flow.place > 1)
     draw_key("tab_right", W - left / 2, 735, flow.place < #Flow.PLACES)
 
     local fw = 527
-    button("Back", MID - 15 - fw, 957, fw, 88, flow.row == Flow.FOOTER and flow.footer == Flow.BACK, true)
-    button("Confirm", MID + 15, 957, fw, 88, flow.row == Flow.FOOTER and flow.footer == Flow.CONFIRM, true)
+    button(T("Back"), MID - 15 - fw, 957, fw, 88, flow.row == Flow.FOOTER and flow.footer == Flow.BACK, true)
+    button(T("Confirm"), MID + 15, 957, fw, 88, flow.row == Flow.FOOTER and flow.footer == Flow.CONFIRM, true)
 end
 
 -- The original's last page
@@ -268,7 +270,7 @@ local function draw_bye()
     if not logo("WORD", 594, 559, 55, PALE) then
         label("buckme", MID, 586, 66, PALE, "bold")
     end
-    label("Thank you for bucking with us", MID, 711, 32, PALE)
+    label(T("Thank you for bucking with us"), MID, 711, 32, PALE)
 end
 
 local function draw_page()
@@ -291,8 +293,8 @@ local function draw_page()
     if not logo("MARK", 56, HEADER / 2 - 24, 48, PURPLE) then
         label("b", 78, HEADER / 2, 62, PURPLE, "heavy")
     end
-    label(if flow.page == "home" then "Your Account" elseif flow.page == "deposit" then "Deposit"
-        elseif flow.page == "withdraw" then "Withdraw" else "Transactions", MID, HEADER / 2, 42, PURPLE, "bold")
+    label(T(if flow.page == "home" then "Your Account" elseif flow.page == "deposit" then "Deposit"
+        elseif flow.page == "withdraw" then "Withdraw" else "Transactions"), MID, HEADER / 2, 42, PURPLE, "bold")
     label(Flow.money(flow.balance), W - 48, HEADER / 2, 42, PURPLE, "bold", "right")
     if flow.page == "home" then
         draw_home()
@@ -457,7 +459,8 @@ function view:update(dt: number): boolean
     read_buttons(dt)
     if flow.changed then
         flow.changed = false
-        vise.log("ATM: " .. flow.message)
+        local last = flow.history[1]
+        vise.log("ATM: " .. (if last.kind == "deposit" then "Deposited " else "Withdrew ") .. Flow.money(last.amount))
         pcall(vise.storage.set, "history", flow.history)
     end
     return not flow.done
@@ -486,6 +489,11 @@ function view:draw(_on_top: boolean)
     if flow.page == "history" then
         table.insert(hints, 1, { "down", "Scroll" })
     end
+    -- Keep these short: the kit draws at most 360 pieces a frame and a letter here
+    -- takes 5, its outline first. Past that, letters are left black or missing.
+    for _, hint in hints do
+        hint[2] = Text.hint(hint[2])
+    end
     UI.hints(hints)
 end
 
@@ -505,6 +513,7 @@ end
 
 -- id: an ATM's. Returns false when the screen could not be set up.
 function Screen.open(id: string): boolean
+    Text.refresh()
     local ped = call("PLAYER::PLAYER_PED_ID", "->h")
     local atm = View.handle(id)
     if target ~= nil or type(ped) ~= "string" or atm == nil then
@@ -514,7 +523,7 @@ function Screen.open(id: string): boolean
     if place == nil then
         vise.log("ATM: this ATM has no screen point")
         vise.events.emit("atm-mod:refuse", { id = id })
-        UI.notify("This ATM keeps the original screen. Use it again.")
+        UI.notify(T("This ATM keeps the original screen. Use it again."))
         return false
     end
     local made: any = call("GRAPHICS::_ALLOCATE_RENDER_TARGET", "i32,i32,i32,i32->i32", 1024, 1024, 0x1C, 0)

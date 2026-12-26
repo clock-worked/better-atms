@@ -13,6 +13,7 @@ local Sound = require("atm_sound")
 local Screen = require("atm_screen")
 local Stay = require("atm_stay")
 local Take = require("atm_take")
+local Text = require("atm_text")
 local UI = require("ui_kit")
 local View = require("atm_view")
 
@@ -137,7 +138,8 @@ local function look()
     end
     if prompt == nil then
         -- At the player's height: an ATM's own position may be at its foot.
-        local id, problem = Prompt.at(atm.x, atm.y, height + 0.3, "USE ATM")
+        Text.refresh()
+        local id, problem = Prompt.at(atm.x, atm.y, height + 0.3, Text.get("USE ATM"))
         if problem ~= nil then
             vise.log("ATM: prompt: " .. problem)
         end
@@ -162,7 +164,8 @@ vise.on_tick(function(dt: number)
         if not on then
             Screen.close()
         end
-        UI.notify(if on then "Custom ATM on." else "Custom ATM off. The stock screen is back in 3 seconds.")
+        Text.refresh()
+        UI.notify(Text.get(if on then "Custom ATM on." else "Custom ATM off. The stock screen is back in 3 seconds."))
         vise.log("ATM: custom ATM " .. (if on then "on" else "off"))
     end
     if on and since_hold >= 1 then

@@ -5,6 +5,10 @@
 -- On Deposit and Withdraw the player picks a digit place (1, 10 ... 100K);
 -- left and right then change the amount by exactly that much.
 
+local Text = require("atm_text")
+
+local T = Text.get
+
 local Flow = {}
 Flow.__index = Flow
 
@@ -81,11 +85,11 @@ function Flow:problem(): string?
     if self.page ~= "deposit" then
         return nil
     elseif self.wallet < 0 or self.balance < 0 or self.room < 0 then
-        return "Can't read your account right now"
+        return T("Can't read your account right now")
     elseif self.room == 0 then
-        return "Your bank account is full"
+        return T("Your bank account is full")
     elseif self.wallet == 0 then
-        return "You have no cash to deposit"
+        return T("You have no cash to deposit")
     end
     return nil
 end
@@ -104,7 +108,7 @@ end
 
 function Flow:_confirm()
     if self.amount < 1 then
-        self.message = if self:problem() == nil then "Choose an amount first" else nil -- the page shows the problem
+        self.message = if self:problem() == nil then T("Choose an amount first") else nil -- the page shows the problem
         return
     end
     local kind = self.page
@@ -114,7 +118,7 @@ function Flow:_confirm()
         self.history[HISTORY_MAX + 1] = nil
         self.moved = true
         self:go("home")
-        self.message = (if kind == "deposit" then "Deposited " else "Withdrew ") .. Flow.money(moved)
+        self.message = T(if kind == "deposit" then "Deposited " else "Withdrew ") .. Flow.money(moved)
         self.changed = true
     end
     self.message = problem or self.message

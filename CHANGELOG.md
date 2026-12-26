@@ -6,6 +6,7 @@
   They already picked the digit without leaving the amount; now you can see it
   where you look. The "Digit -" and "Digit +" hints at the bottom, which said the
   same, are gone.
+- French texts when the game is in French.
 
 ## 1.1.1 - 2026-12-24
 
