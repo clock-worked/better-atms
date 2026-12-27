@@ -139,6 +139,10 @@ local function look()
     if prompt == nil then
         -- At the player's height: an ATM's own position may be at its foot.
         Text.refresh()
+        local need = (UI.draw :: any).need_text
+        if need ~= nil then
+            need(Text.letters())
+        end
         local id, problem = Prompt.at(atm.x, atm.y, height + 0.3, Text.get("USE ATM"))
         if problem ~= nil then
             vise.log("ATM: prompt: " .. problem)

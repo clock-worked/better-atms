@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - 2026-12-27
 
 - LB and RB, or Q and E on the keyboard, are shown at both ends of the digits.
   They already picked the digit without leaving the amount; now you can see it
@@ -9,7 +9,13 @@
 - The amount can be typed: with the number keys (Backspace takes the last digit
   back), or on a keypad on the ATM's screen (Y on the controller, F on the keyboard)
   that also has the most you can move.
-- French texts when the game is in French.
+- The texts follow the game's language: French, German, Italian, Spanish,
+  Portuguese (Brazil), Polish, Russian, Korean, Japanese and Chinese (simplified
+  and traditional), besides English. All but French need a VISE that can draw
+  their letters, such as 1.0.0; with an older one they stay in English.
+
+The buttons at the digits, typing the amount and the French texts are by
+[JGtm](https://github.com/JGtm).
 
 ## 1.1.1 - 2026-12-24
 

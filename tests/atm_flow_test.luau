@@ -207,25 +207,72 @@ press(f, "accept 5")
 check("nothing to type without cash", f.amount, 0)
 check("and the reason stays", f.message or f:problem(), "You have no cash to deposit")
 
--- French
+-- Languages
 local Text = require("atm_text")
-Text.use(true)
+local Words = require("atm_words")
+Text.use(Words.french)
 f = new(500, 0, 1000)
 press(f, "accept accept accept")
 check("a message in French", f.message, "Vous avez déposé $500")
 check("words without a translation stay", Text.get("ATM"), "ATM")
-Text.use(false)
+check("letters every VISE has are not asked for", Text.letters(), "")
+Text.use(nil)
 check("English again", Text.get("Deposit"), "Deposit")
-for english, words in Text.FRENCH do
+for english, words in Words.french.words do
     local rest = words
     for _, letter in { "é", "è", "à", "ç", "ä", "ö", "ü", "ñ" } do
         rest = string.gsub(rest, letter, "")
     end
     check("can be drawn: " .. english, string.find(rest, "[\128-\255]"), nil)
 end
-for english, words in Text.FRENCH_HINTS do
+for english, words in Words.french.hints do
     check("no accents: " .. english, string.find(words, "[\128-\255]"), nil)
 end
+local language_of: { [string]: string } = {}
+for name, language in Words :: any do
+    local bad = {}
+    for _, part in { "words", "hints" } do
+        for english, words in (Words.french :: any)[part] do
+            local translated = language[part][english]
+            -- a space at the end is there for the amount that follows
+            local space = string.sub(words, -1) == " "
+            if translated == nil or not utf8.len(translated) or (string.sub(translated, -1) == " ") ~= space then
+                table.insert(bad, english)
+            end
+        end
+        for english in language[part] do
+            if (Words.french :: any)[part][english] == nil then
+                table.insert(bad, english)
+            end
+        end
+    end
+    check("complete: " .. name, table.concat(bad, ", "), "")
+    for _, tag in language.tags do
+        check("one language for " .. tag, language_of[tag], nil)
+        language_of[tag] = name
+    end
+end
+-- The game answers with a hash
+local native = vise.native.call
+local answer = 0xAA176149 - 0x100000000 -- as an i32
+vise.native.call = function() return answer end
+Text.refresh()
+check("fr by its hash, on any VISE", Text.get("Withdraw"), "Retirer")
+answer = 0xCF079985
+Text.refresh()
+check("ru, on a VISE that cannot draw it", Text.get("Withdraw"), "Withdraw");
+(vise :: any).gameui = { need_text = function() end }
+answer = 0xAA176149
+check("a change is seen", Text.refresh(), true)
+check("the same again is none", Text.refresh(), false)
+answer = 0xCF079985
+Text.refresh()
+check("ru", Text.get("Withdraw"), "Снять")
+check("and its letters are asked for", string.find(Text.letters(), "Снять", 1, true) ~= nil, true)
+answer = 0x08659ED8
+Text.refresh()
+check("en", Text.get("Withdraw"), "Withdraw")
+vise.native.call = native
 
 -- Why nothing can be deposited
 local function problem(w: number, b: number, r: number): string?
