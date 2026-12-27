@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2 - 2026-12-27
+
+- New pictures of the Deposit page and the keypad. The mod itself works the same
+  as 1.2.0. There is no 1.2.1.
+
 ## 1.2.0 - 2026-12-27
 
 - LB and RB, or Q and E on the keyboard, are shown at both ends of the digits.

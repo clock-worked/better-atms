@@ -14,7 +14,9 @@ same animation, much less hassle.
 
 | The original | Better ATMs |
 | :---: | :---: |
-| ![The original withdraw screen](docs/images/before.jpg) | ![The Better ATMs withdraw screen](docs/images/after.jpg) |
+| ![The original withdraw screen](docs/images/before.jpg) | ![The Better ATMs deposit screen](docs/images/after.jpg) |
+
+![The keypad on the ATM's screen](docs/images/keypad.jpg)
 
 ## What it does
 
