@@ -6,7 +6,7 @@ GTA VI single-player mod (runs through [VISE](https://github.com/letilav0/VISE))
 
 **Download:** see [Releases](../../releases) or gta6-mods.fr. &nbsp;•&nbsp; [Install](#install) &nbsp;•&nbsp; [Controls](#controls) &nbsp;•&nbsp; [Changelog](CHANGELOG.md)
 
-**Author:** clock-worked, on LibertyCity as [Clock_work](https://libertycity.net/user/Clock_work/)
+**Author:** clock-worked, on LibertyCity as [Clock_work](https://libertycity.net/user/Clock_work/). ViceMods verification: `VM-UHA35Z`
 
 The ATMs in GTA VI make you hold a button and hope you stop at the right number.
 Better ATMs lets you pick the exact amount in a few presses. Same machine, same look,
