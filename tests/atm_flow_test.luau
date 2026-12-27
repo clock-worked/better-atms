@@ -207,6 +207,26 @@ press(f, "accept 5")
 check("nothing to type without cash", f.amount, 0)
 check("and the reason stays", f.message or f:problem(), "You have no cash to deposit")
 
+-- French
+local Text = require("atm_text")
+Text.use(true)
+f = new(500, 0, 1000)
+press(f, "accept accept accept")
+check("a message in French", f.message, "Vous avez déposé $500")
+check("words without a translation stay", Text.get("ATM"), "ATM")
+Text.use(false)
+check("English again", Text.get("Deposit"), "Deposit")
+for english, words in Text.FRENCH do
+    local rest = words
+    for _, letter in { "é", "è", "à", "ç", "ä", "ö", "ü", "ñ" } do
+        rest = string.gsub(rest, letter, "")
+    end
+    check("can be drawn: " .. english, string.find(rest, "[\128-\255]"), nil)
+end
+for english, words in Text.FRENCH_HINTS do
+    check("no accents: " .. english, string.find(words, "[\128-\255]"), nil)
+end
+
 -- Why nothing can be deposited
 local function problem(w: number, b: number, r: number): string?
     f = new(w, b, r)

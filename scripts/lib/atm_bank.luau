@@ -4,6 +4,8 @@
 -- _BANK_CREDIT); writing it directly would make the game refuse ATMs until the
 -- next load. Call only inside vise.on_tick.
 
+local T = require("atm_text").get
+
 local Bank = {}
 
 local WALLET = 0x96F2DE61 -- PATHSET_PLAYER_CURRENCY
@@ -39,22 +41,22 @@ end
 function Bank.withdraw(amount: number): (number, string?)
     local wallet = Bank.wallet()
     if wallet < 0 then
-        return 0, BUSY
+        return 0, T(BUSY)
     end
     amount = math.min(math.floor(amount), WALLET_MAX - wallet)
     if amount < 1 then
-        return 0, "Nothing to withdraw."
+        return 0, T("Nothing to withdraw.")
     end
     local taken = Bank.call("VISE::_BANK_DEBIT", "i64->i64", amount)
     if taken == 0 then
-        return 0, "Not enough money in the bank."
+        return 0, T("Not enough money in the bank.")
     elseif taken < 0 then
-        return 0, BUSY
+        return 0, T(BUSY)
     end
     if add_wallet(taken) < 0 then
         local back = Bank.call("VISE::_BANK_CREDIT", "i64->i64", taken)
         vise.log(string.format("ATM: wallet refused $%d; $%d put back in the bank", taken, back))
-        return 0, if back == taken then BUSY else "Something went wrong. Reload your last save."
+        return 0, if back == taken then T(BUSY) else T("Something went wrong. Reload your last save.")
     end
     return taken, nil
 end
@@ -63,26 +65,26 @@ function Bank.deposit(amount: number): (number, string?)
     local wallet = Bank.wallet()
     local room = Bank.room()
     if wallet < 0 or room < 0 then
-        return 0, BUSY
+        return 0, T(BUSY)
     end
     amount = math.floor(amount)
     if amount < 1 then
-        return 0, "Nothing to deposit."
+        return 0, T("Nothing to deposit.")
     elseif amount > wallet then
-        return 0, "Not enough cash."
+        return 0, T("Not enough cash.")
     elseif room == 0 then
-        return 0, "Your bank account is full."
+        return 0, T("Your bank account is full.")
     end
     amount = math.min(amount, room)
     if add_wallet(-amount) < 0 then
-        return 0, BUSY
+        return 0, T(BUSY)
     end
     local taken = math.max(0, Bank.call("VISE::_BANK_CREDIT", "i64->i64", amount))
     if taken < amount and add_wallet(amount - taken) < 0 then
         vise.log(string.format("ATM: $%d could not be returned to the wallet", amount - taken))
-        return taken, "Something went wrong. Reload your last save."
+        return taken, T("Something went wrong. Reload your last save.")
     end
-    return taken, if taken == 0 then BUSY else nil
+    return taken, if taken == 0 then T(BUSY) else nil
 end
 
 return Bank

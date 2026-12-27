@@ -9,6 +9,7 @@
 - The amount can be typed: with the number keys (Backspace takes the last digit
   back), or on a keypad on the ATM's screen (Y on the controller, F on the keyboard)
   that also has the most you can move.
+- French texts when the game is in French.
 
 ## 1.1.1 - 2026-12-24
 
