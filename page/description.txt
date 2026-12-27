@@ -5,6 +5,9 @@ The ATMs that we use in GTA VI **Bucking suck**. **Better ATMs** replaces the sl
 ### Exact amounts, fast
 Choose a digit (**1, 10, 100, 1K, 10K or 100K**) and count the amount up or down by it. Controllable using **LB** and **RB**.
 
+### Or type it
+Use the number keys, or press **Y** (**F** on the keyboard) for a keypad on the ATM's screen. It also has a button for the most you can move.
+
 ### See what you have left
 Your remaining bank balance or cash updates while you change the amount, before you confirm.
 
@@ -15,17 +18,32 @@ The Transactions page shows the game's own list, with its names and pictures.
 The screen is drawn on the ATM itself. The prompt, walk-up, animation and sounds are the game's own.
 
 ### Switch any time
-Press **Page Down** to go back to the original ATM, and again to return to Better ATMs.
+Press **Page Down** to go back to the original ATM, and again to return to Better ATMs. The mod remembers your choice.
+
+### In your language
+Follows the game's language: English, French, German, Italian, Spanish, Portuguese (Brazil), Polish, Russian, Korean, Japanese and Chinese. The translations are not checked by native speakers, so corrections are welcome.
+
+### Your way (optional)
+With [Mod Settings](https://github.com/clock-worked/mod-settings) installed, this mod gets a page in the pause menu:
+- **Use Better ATMs:** on or off, also from a controller
+- **Starting digit:** 1, 10, 100, 1K, 10K or 100K
+- **Deposits start at:** everything or $0
+
+Without it, you start at 100 and deposits start at everything.
 
 ## Controls
 
-- **Controller:** D-pad to move and change the amount, LB / RB to change the digit, A to select, B to go back.
-- **Keyboard:** arrow keys, Q / E, Enter, Backspace.
+- **Controller:** D-pad to move and change the amount, LB / RB to change the digit, Y for the keypad, A to select, B to go back.
+- **Keyboard:** arrow keys, Q / E, 0-9, F for the keypad, Enter, Backspace.
 - **Page Down:** Better ATMs on or off.
 
 ## Requirements
 
 - **GTA VI build 1.0.2.1** on PC. On another build the plugin does nothing.
-- **[VISE 0.9.7 or newer](https://github.com/letilav0/VISE/releases/latest)**
+- **[VISE 0.9.7 or newer](https://github.com/letilav0/VISE/releases/latest)**. Languages other than English and French need a recent one, such as 1.0.0.
 
 > **Back up your save before installing.** This mod moves in-game money between your wallet and bank.
+
+## Credits
+
+Typing the amount, the buttons beside the digits and the French texts are by [JGtm](https://github.com/JGtm).

@@ -4,13 +4,14 @@
 -- plugins/atm-mod.asi only keeps the stock screen from opening, and lib/atm_take
 -- opens ours in its place. If the plugin cannot do that, it hides the stock
 -- prompt instead and this script offers its own.
---   Page Down  our ATM or the stock one
+--   Page Down  our ATM or the stock one; so does the first of lib/atm_settings
 
 local Bank = require("atm_bank")
 local History = require("atm_history")
 local Prompt = require("prompt_helpers")
 local Sound = require("atm_sound")
 local Screen = require("atm_screen")
+local Settings = require("atm_settings")
 local Stay = require("atm_stay")
 local Take = require("atm_take")
 local Text = require("atm_text")
@@ -21,7 +22,7 @@ local REACH = 3 -- metres from the ATM at which our prompt is made
 
 type Atm = { id: string, x: number, y: number, z: number, stock: boolean? }
 
-local on = true
+local on = Settings.on()
 local atms: { Atm } = {}
 local heard = math.huge -- seconds since the plugin last sent ATMs
 local since_hold = math.huge
@@ -153,6 +154,22 @@ local function look()
     end
 end
 
+-- Call inside vise.on_tick.
+local function switch(now: boolean)
+    on = now
+    since_hold = math.huge
+    View.reset()
+    if not on then
+        Screen.close()
+    end
+    vise.log("ATM: custom ATM " .. (if on then "on" else "off"))
+end
+
+local chosen: boolean? = nil -- on the settings page, until the next tick
+Settings.switched = function(now: boolean)
+    chosen = now
+end
+
 vise.on_tick(function(dt: number)
     UI.tick(dt)
     if not vise.native.available() then
@@ -162,15 +179,16 @@ vise.on_tick(function(dt: number)
     since_hold += dt
     since_look += dt
     if vise.input.just_pressed("PAGEDOWN") then
-        on = not on
-        since_hold = math.huge
-        View.reset()
-        if not on then
-            Screen.close()
-        end
+        chosen = nil
+        switch(not on)
+        Settings.set_on(on)
         Text.refresh()
         UI.notify(Text.get(if on then "Custom ATM on." else "Custom ATM off. The stock screen is back in 3 seconds."))
-        vise.log("ATM: custom ATM " .. (if on then "on" else "off"))
+    elseif chosen ~= nil then
+        if chosen ~= on then
+            switch(chosen)
+        end
+        chosen = nil
     end
     if on and since_hold >= 1 then
         since_hold = 0

@@ -1,3 +1,12 @@
+1.2.0 (27 December 2026)
+- Type the amount with the number keys, or on a keypad on the ATM's screen (Y on the controller, F on the keyboard)
+- LB / RB (Q / E) are now shown beside the digits
+- 11 languages: follows the language of the game
+- New settings page in the pause menu, if you also have Mod Settings (optional): Better ATMs on or off, the starting digit, and whether deposits start at everything or $0
+- Page Down is remembered after a restart
+- Typing the amount, the buttons beside the digits and the French texts are by JGtm
+- Updating from 1.0.1 or newer: close the game, delete packages/atm_mod, then extract the new version
+
 1.1.1 (24 December 2026)
 - Fixed one press of left counting twice when changing the amount
 - Updating from 1.0.1 or newer: close the game, delete packages/atm_mod, then extract the new version

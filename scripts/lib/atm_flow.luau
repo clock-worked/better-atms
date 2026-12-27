@@ -25,6 +25,8 @@ Flow.AMOUNT, Flow.PLACE, Flow.FOOTER = 1, 2, 3 -- PLACE is the keypad while that
 Flow.BACK, Flow.CONFIRM = 1, 2
 
 export type Entry = { kind: string, amount: number }
+-- place: the digit it starts at, one of PLACES. empty: a deposit starts at nothing, not at everything.
+export type Choices = { place: number, empty: boolean }
 
 function Flow.money(n: number): string
     if n < 0 then
@@ -35,11 +37,12 @@ function Flow.money(n: number): string
 end
 
 -- bank: wallet(), balance(), room(), deposit(n), withdraw(n). history: newest first.
-function Flow.new(bank: any, history: { Entry }?): any
+function Flow.new(bank: any, history: { Entry }?, choices: Choices?): any
     local self = setmetatable({}, Flow) :: any
     self.bank = bank
     self.history = history or {}
-    self.place = 3
+    self.place = if choices then choices.place else 3
+    self.empty = choices ~= nil and choices.empty
     self.moved = false -- true once money was moved: then the last page says thanks
     self.count = 0 -- transactions there are to show; set by the screen
     self.top = 1 -- the first one on the page
@@ -54,7 +57,7 @@ function Flow:go(page: string)
     self.row = 1
     self.top = 1
     self.footer = Flow.CONFIRM
-    self.amount = if page == "deposit" then self:most() else 0 -- a deposit starts at everything
+    self.amount = if page == "deposit" and not self.empty then self:most() else 0
     self.typing = false -- true while the next digit goes behind the amount instead of replacing it
     self.keypad = false
     self.key_row, self.key_col = 1, 1

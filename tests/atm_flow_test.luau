@@ -43,6 +43,19 @@ local function press(flow: any, keys: string)
     end
 end
 
+-- What the player can choose on the settings page.
+new(20000, 49913, 1950087)
+local own = Flow.new(bank, {}, { place = 5, empty = true })
+press(own, "accept")
+check("a deposit from nothing", own.amount, 0)
+press(own, "right")
+check("starting at 10K", own.amount, 10000)
+press(own, "back down accept right")
+check("the digit stays for the next page", own.amount, 10000)
+own = Flow.new(bank, {}, { place = 1, empty = false })
+press(own, "accept left")
+check("a deposit from everything by 1", own.amount, 19999)
+
 -- An example: 15,420 out of 20,000, each press exact.
 local f = new(20000, 49913, 1950087)
 check("starts at home", f.page, "home")

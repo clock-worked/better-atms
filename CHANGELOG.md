@@ -13,6 +13,10 @@
   Portuguese (Brazil), Polish, Russian, Korean, Japanese and Chinese (simplified
   and traditional), besides English. All but French need a VISE that can draw
   their letters, such as 1.0.0; with an older one they stay in English.
+- A settings page in the pause menu, with [Mod Settings](https://github.com/clock-worked/mod-settings)
+  installed: Better ATMs on or off, the starting digit, and whether deposits start at
+  everything or $0. It is optional: without it these are on, 100 and everything.
+- Page Down is remembered after a restart. Before, the mod was always on again.
 
 The buttons at the digits, typing the amount and the French texts are by
 [JGtm](https://github.com/JGtm).

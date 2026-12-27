@@ -27,7 +27,18 @@ same animation, much less hassle.
 - **Knows its ATMs:** 15 kinds from the start, from street corners to bank lobbies.
 - **11 languages:** English, French, German, Italian, Spanish, Portuguese (Brazil), Polish, Russian, Korean, Japanese and Chinese. It follows the language of the game.
 - **Feels original:** the game's own prompt, walk-up, animation and sounds, drawn on the ATM's own screen.
-- **Switch any time:** Page Down brings the original ATM back.
+- **Switch any time:** Page Down brings the original ATM back. The mod remembers it.
+
+## Settings (optional)
+
+With [Mod Settings](https://github.com/clock-worked/mod-settings) installed, this mod gets a page in the pause menu:
+- **Use Better ATMs:** on or off, also from a controller
+- **Starting digit:** 1, 10, 100, 1K, 10K or 100K
+- **Deposits start at:** everything or $0
+
+Without it, you start at 100 and deposits start at everything.
+
+![The settings page](docs/images/settings.jpg)
 
 ## Requirements
 
@@ -50,6 +61,8 @@ work but have not been tested. The game, the runner and VISE are not included.
 
 Do not put it in the `mods` folder: that one is not for VISE mods.
 
+**Optional:** install [Mod Settings](https://github.com/clock-worked/mod-settings) to change this mod's settings in the pause menu. The mod works without it.
+
 **Update:** close the game, delete `packages/atm_mod` and extract the new version.
 
 **Update from 1.0.0:** first delete its files: `plugins/atm-mod.asi`, `scripts/atm_mod.luau`,
@@ -65,14 +78,14 @@ all `scripts/lib/atm_*.luau` files and the `Better ATMs` folder.
 | --- | :---: | :---: |
 | Move / change the amount | D-pad | Arrow keys |
 | Previous / next digit | LB / RB | Q / E |
-| Type the amount | Y opens a keypad | 0-9, Backspace erases |
+| Type the amount | Y opens a keypad | 0-9, Backspace erases, F opens a keypad |
 | Select | A | Enter |
 | Back | B | Backspace |
 | Better ATMs on / off | - | Page Down |
 
 ## Not working?
 
-- **The original ATM shows up:** the mod is on when the game starts, and Page Down turns it off.
+- **The original ATM shows up:** the mod may be off. Press Page Down to turn it on; it remembers this, also after a restart.
 - **Nothing changed at all:** open `vise.log`, next to your runner. It should have the lines
   `atm-mod: ready` and `ATM: custom ATM script loaded`. If not, check your VISE version and
   the folder from step 3.

@@ -10,6 +10,8 @@ The **game folder** below is the folder with your launcher's `.exe` (VODKA: the 
 1. Extract the zip into the game folder. You should now have a `packages/atm_mod` folder there.
 2. Start the game and use any ATM.
 
+**Optional:** install [Mod Settings](https://github.com/clock-worked/mod-settings) to change this mod's settings in the pause menu. The mod works without it.
+
 **Update from 1.0.0:** close the game, remove the 1.0.0 files (listed under "Uninstall" for 1.0.0 below), then install as above.
 
 **Update from 1.0.1 or newer:** close the game, delete `packages/atm_mod`, then install as above.
@@ -30,7 +32,7 @@ The **game folder** below is the folder with your launcher's `.exe` (VODKA: the 
 
 ## Not working?
 
-Better ATMs is already on when the game starts. Pressing **Page Down** once turns it off.
+Do you see the original ATM? Better ATMs may be off. Press **Page Down** once to turn it on. The mod remembers this, also after a restart.
 
 Open `vise.log` in the game folder. It should have the lines `atm-mod: ready` and `ATM: custom ATM script loaded`. If not, check your VISE version and that this file exists:
 - 1.0.1 and newer: `packages/atm_mod/vise.mod.json`

@@ -9,6 +9,7 @@ local Echo = require("atm_echo")
 local Flow = require("atm_flow")
 local History = require("atm_history")
 local Logo = require("atm_logo")
+local Settings = require("atm_settings")
 local Sound = require("atm_sound")
 local Text = require("atm_text")
 local UI = require("ui_kit")
@@ -592,7 +593,7 @@ function Screen.open(id: string): boolean
     end
 
     local ok, saved = pcall(vise.storage.get, "history")
-    flow = Flow.new(Bank, if ok and type(saved) == "table" then saved else {})
+    flow = Flow.new(Bank, if ok and type(saved) == "table" then saved else {}, Settings.flow())
     History.forget()
     History.wake(Bank.balance())
     since_money = 0

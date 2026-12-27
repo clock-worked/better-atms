@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "atm_mod",
+  "name": "Better ATMs",
+  "rows": [
+    {
+      "kind": "switch",
+      "key": "on",
+      "label": "Use Better ATMs",
+      "default": true,
+      "help": "Off brings the game's own ATM screen back. Page Down does the same."
+    },
+    {
+      "kind": "list",
+      "key": "digit",
+      "label": "Starting digit",
+      "options": [
+        "1",
+        "10",
+        "100",
+        "1K",
+        "10K",
+        "100K"
+      ],
+      "default": 3,
+      "help": "How much left and right change the amount by when you open an ATM."
+    },
+    {
+      "kind": "list",
+      "key": "deposit",
+      "label": "Deposits start at",
+      "options": [
+        "Everything",
+        "$0"
+      ],
+      "default": 1,
+      "help": "The amount already filled in on the Deposit page."
+    }
+  ]
+}
