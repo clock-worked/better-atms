@@ -6,6 +6,9 @@
   They already picked the digit without leaving the amount; now you can see it
   where you look. The "Digit -" and "Digit +" hints at the bottom, which said the
   same, are gone.
+- The amount can be typed: with the number keys (Backspace takes the last digit
+  back), or on a keypad on the ATM's screen (Y on the controller, F on the keyboard)
+  that also has the most you can move.
 
 ## 1.1.1 - 2026-12-24
 

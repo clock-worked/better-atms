@@ -133,7 +133,8 @@ function Sound.event(action: string, before: any, after: any): string?
         return if after.page == before.page and after.message ~= before.message and after.message ~= "" then "refused" else "accept"
     elseif after.amount ~= before.amount then
         return if after.amount > before.amount then "increase" else "decrease"
-    elseif after.place ~= before.place or after.top ~= before.top or after.row ~= before.row or after.footer ~= before.footer then
+    elseif after.place ~= before.place or after.top ~= before.top or after.row ~= before.row or after.footer ~= before.footer
+        or after.keypad ~= before.keypad or after.key_row ~= before.key_row or after.key_col ~= before.key_col then
         return "move"
     end
     return nil

@@ -19,6 +19,7 @@ same animation, much less hassle.
 ## What it does
 
 - **Exact amounts, fast:** pick a digit (1, 10, 100, 1K, 10K or 100K) and count the amount up or down by it.
+- **Or type it:** with the number keys, or on a keypad on the ATM's screen.
 - **See what is left:** your remaining balance or cash updates before you confirm.
 - **Deposit it all:** deposits start at the most you can deposit.
 - **Says what is wrong:** the Deposit page tells you when your account is full or you have no cash.
@@ -63,6 +64,7 @@ all `scripts/lib/atm_*.luau` files and the `Better ATMs` folder.
 | --- | :---: | :---: |
 | Move / change the amount | D-pad | Arrow keys |
 | Previous / next digit | LB / RB | Q / E |
+| Type the amount | Y opens a keypad | 0-9, Backspace erases |
 | Select | A | Enter |
 | Back | B | Backspace |
 | Better ATMs on / off | - | Page Down |
