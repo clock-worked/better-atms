@@ -12,5 +12,6 @@ cl %FLAGS% /LD "%SRC%src\atm_mod.cpp" /Fo:plugin.obj /Fe:plugins\atm-mod.asi /li
 cl %FLAGS% "%SRC%tests\test.cpp" /Fe:test.exe || exit /b 1
 .\test.exe || exit /b 1
 .\test.exe takeover || exit /b 1
+.\test.exe takeover blind || exit /b 1
 .\test.exe takeover half
 exit /b %errorlevel%

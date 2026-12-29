@@ -606,7 +606,10 @@ function Screen.open(id: string): boolean
     hidden = ped
     Sound.reopen()
     UI.focus(view)
-    vise.log("ATM: our screen opened")
+    -- For reports of a blurred page: the kit picks its letters by the size of the player's screen, not of the ATM's
+    local screen = Draw.state
+    vise.log(string.format("ATM: our screen opened; screen %dx%d, text from %s, drawn by %s", screen.screen_w or 0, screen.screen_h or 0,
+        Draw.font_source(), tostring(screen.backend)))
     return true
 end
 

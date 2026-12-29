@@ -81,7 +81,7 @@ def validator(folder):
 
 def plugin():
     good, text = run("cmd", "/c", ROOT / "build.cmd", VISE, OUT)
-    return good, "built, 3 test runs" if good else text
+    return good, "built, 4 test runs" if good else text
 
 
 def package(folder):

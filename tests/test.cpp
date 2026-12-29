@@ -1,5 +1,6 @@
 // Runs atm-mod against a stand-in for VISE and the game. "test takeover" checks
-// the way with the game's own interaction, "test" the fallback.
+// the way with the game's own interaction, "test" the fallback,
+// "test takeover blind" the first way while something else has hooked GET_ENTITY_MODEL.
 #include <vise.hpp>
 #include <vise_natives.hpp>
 #include <windows.h>
@@ -19,6 +20,7 @@ static std::string logs, sent, used, build = "1.0.2.1";
 static std::map<uint64_t, uint64_t> models; // entity -> model; missing = does not exist
 static std::vector<Call> calls;
 static int originals = 0, failures = 0, unhooked = 0;
+static bool model_taken = false; // another mod has the hook on GET_ENTITY_MODEL
 static uint8_t* image;
 constexpr uint64_t in_use = 0x03C13DF0, control = 0x04507D60, model = 0x03C0A460, event = 0x029CC370, list = 0x029CC290, image_size = 0x05000000;
 static uint32_t event_data[24], listed_types[8];
@@ -73,9 +75,10 @@ static void t(double dt = .6) { calls.clear(); sent.clear(); used.clear(); stock
 static void keep() { hold(nullptr, {}, {}); }
 static bool has(const char* s) { return logs.find(s) != logs.npos; }
 
-int main(int argc, char**)
+int main(int argc, char** argv)
 {
-    const bool half = argc > 2, takeover = argc > 1 && !half;
+    const std::string way = argc > 2 ? argv[2] : "";
+    const bool half = way == "half", blind = way == "blind", takeover = argc > 1 && !half;
     image = static_cast<uint8_t*>(VirtualAlloc(nullptr, image_size, MEM_RESERVE, PAGE_READWRITE));
     for (auto rva : {in_use, control, model, event, list}) VirtualAlloc(image + (rva & ~0xFFFull), 0x2000, MEM_COMMIT, PAGE_READWRITE);
     const auto lib = LoadLibraryW(L"plugins\\atm-mod.asi");
@@ -98,12 +101,14 @@ int main(int argc, char**)
     h.unregister_hook = [](void*, vise_handle_t) -> vise_status_t { ++unhooked; return VISE_OK; };
     h.register_hook = [](void*, const vise_hook_desc_v1* d, vise_handle_t* o) -> vise_status_t {
         CHECK(d->expected_len == 32);
+        if (model_taken && d->target_rva == model) return VISE_ERR_NOT_SUPPORTED;
         *d->original = reinterpret_cast<void*>(&original); detours[d->target_rva] = reinterpret_cast<Fn>(d->detour);
         o->id = static_cast<uint32_t>(4 + detours.size()); return VISE_OK; };
     h.invoke_native = [](void*, uint64_t hash, vise_native_ctx_v1* c) -> vise_status_t {
         c->return_count = 1;
         if (hash == EN::DOES_ENTITY_EXIST) c->returns[0] = models.contains(c->args[1]);
         else if (hash == EN::GET_ENTITY_MODEL) c->returns[0] = models[c->args[1]];
+        else if (hash == vise::natives::PLAYER::PLAYER_PED_ID) { c->returns[0] = session; c->returns[1] = 0x77; c->return_count = 2; }
         else if (hash == EN::GET_ENTITY_COORDS) { const float v[4]{1.5f, -2.f, 3.25f, 0.f}; std::memcpy(c->returns, v, sizeof v); c->return_count = 2; }
         else {
             CHECK(hash == EN::_SET_ENTITY_INTERACTION_ENABLED);
@@ -125,14 +130,30 @@ int main(int argc, char**)
     std::memcpy(image + control, good, sizeof good); std::memcpy(image + model, good, sizeof good);
     if (takeover) std::memcpy(image + event, good, sizeof good), std::memcpy(image + list, good, sizeof good);
     else if (half) std::memcpy(image + event, good, sizeof good); // the list hook does not fit
-    const auto st = init(&h, &info); CHECK(st == VISE_OK && detours.size() == (takeover ? 5u : half ? 4u : 3u) && info.abi_minor == 6);
+    if (blind) {
+        // The other mod's jump at the start: mov rax, <its detour>; jmp rax
+        model_taken = true;
+        uint8_t jump[] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0};
+        const auto to = reinterpret_cast<uint64_t>(&original); std::memcpy(jump + 2, &to, 8);
+        std::memcpy(image + model, jump, sizeof jump); std::memcpy(image + model + 16, good, sizeof good);
+        DWORD old; VirtualProtect(image + (model & ~0xFFFull), 0x2000, PAGE_EXECUTE_READWRITE, &old);
+    }
+    const auto st = init(&h, &info); CHECK(st == VISE_OK && detours.size() == (blind ? 4u : takeover ? 5u : half ? 4u : 3u) && info.abi_minor == 6);
     if (st != VISE_OK) { std::printf("init %d\n%s", static_cast<int>(st), logs.c_str()); return 1; }
 
     constexpr uint64_t atm = 0x2037A6B2AABD6, atm2 = 0x2037A6B2AABD7, door = 0x202F86B2AABD0, blue = 0x1122334455667788;
     models = {{atm, blue}, {atm2, blue}, {door, 0x99}};
     constexpr uint64_t court = 0x2037A6B2AABD8;
     models[court] = 0xFE7B62C0C593BF6A;
+    if (blind) { // a known kind is ours the first time all the same
+        CHECK(has("cannot spot ATMs in advance"));
+        keep(); t(); CHECK(!lists(court)); CHECK(lists(door)); t(.016); CHECK(used == R"({"id":"0x0002037A6B2AABD8"})");
+        std::printf(failures ? "%d FAILED\n" : "all blind checks passed\n", failures);
+        if (failures) std::printf("%s", logs.c_str());
+        return failures != 0;
+    }
     if (takeover) {
+        lock_controls(0x95310819); t(); CHECK(has("stock ATM used, but which one is not known (script not connected)"));
         game(model, {session, court}); game(model, {session, door});
         CHECK(reads(court)); t(); CHECK(calls.empty() && sent.empty() && used.empty()); // no script: hands off
         keep(); t();
@@ -151,12 +172,18 @@ int main(int argc, char**)
         lock_controls(0x95310819); t(.016); CHECK(stock_opened); mark(court, false); t(.016); // noticed without a mark too
         // An unknown kind of ATM opens the stock screen the first time, to its end
         keep(); CHECK(reads(atm)); mark(atm, true); lock_controls(0x95310819); t();
-        CHECK(has("stock ATM used: object 0x0002037A6B2AABD6")); CHECK(reads(atm));
+        CHECK(has("model 0x1122334455667788 (kind new, object new, script connected)")); CHECK(reads(atm));
         mark(atm, false); CHECK(!reads(atm)); t(); CHECK(used.find("ABD6") != used.npos && calls.empty());
         // A known kind that no script ever asked about is ours the first time it is used
         constexpr uint64_t fleeca = 0x2037A6B2AABE0, fleeca2 = 0x2037A6B2AABE1;
         models[fleeca] = models[fleeca2] = 0x8F05406F0830A899;
+        game(model, {0, 0}); // also right after a script asked about no entity at all
         CHECK(!lists(fleeca)); t(.016); CHECK(used == R"({"id":"0x0002037A6B2AABE0"})");
+        // The log tells why a stock screen opened: marked in use before we heard of it, or no telling which ATM
+        constexpr uint64_t early = 0x2037A6B2AABF0; models[early] = 0x8F05406F0830A899;
+        mark(early, true); CHECK(lists(early)); lock_controls(0x95310819); t(.016);
+        CHECK(has("model 0x8F05406F0830A899 (kind known, object known, script connected, in use before)"));
+        mark(early, false); CHECK(!lists(early)); t(.016);
         // One our script cannot draw on goes back to the stock script, and so do others like it
         const std::string answer = R"({"id":"0x0002037A6B2AABE0"})";
         refuse(nullptr, {}, vise::view(answer)); CHECK(has("cannot draw on model 0x8F05406F0830A899"));

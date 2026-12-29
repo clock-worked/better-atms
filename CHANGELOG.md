@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.3 - 2026-12-29
+
+- An ATM no longer shows the original screen the first time you use it when a
+  script had just asked the game about something that does not exist, or when
+  another mod has hooked the same game function.
+- `vise.log` tells why an original ATM screen opened, and what our page is drawn with.
+
 ## 1.2.2 - 2026-12-27
 
 - New pictures of the Deposit page and the keypad. The mod itself works the same
